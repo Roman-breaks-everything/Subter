@@ -124,7 +124,9 @@ final class Actions {
             default: return Lang.t(c, "Администратор устройства", "Device admin");
         }
     }
-    static String doubleTap(Context c) { return prefs(c).getString("double", "app:com.anthropic.claude"); }
+    /** Until the first choice the double tap opens the panel: it works on any phone, whatever is installed. */
+    static String doubleTap(Context c) { return prefs(c).getString("double", "menu"); }
+    static boolean chosen(Context c) { return prefs(c).contains("double"); }
     static List<String> menu(Context c) { return menu(prefs(c)); }
     static List<String> menu(SharedPreferences p) {
         List<String> r = new ArrayList<>();

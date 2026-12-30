@@ -17,7 +17,7 @@ final class Menu implements Blocks.Host {
 
     static Menu live; static long closed;
     private final Context c; private final Shell shell; private final String trial; private final Look look; private final Ui ui; private final Blocks blocks;
-    final Panel panel; final FrameLayout root; private boolean leaving, listening;
+    final Panel panel; final FrameLayout root; boolean leaving; private boolean listening;
 
     /** @param trial class name of the settings screen that shows unsaved settings, or null */
     Menu(Context c, String trial, boolean appear, Shell shell) {
@@ -31,7 +31,8 @@ final class Menu implements Blocks.Host {
             @Override protected void onDetachedFromWindow() { if (back != null) back.unregisterOnBackInvokedCallback(hide); super.onDetachedFromWindow(); }
             @Override public boolean dispatchKeyEvent(KeyEvent e) { if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) { if (e.getAction() == KeyEvent.ACTION_UP) hide(); return true; } return super.dispatchKeyEvent(e); }
         };
-        root.setClipChildren(false); root.setClipToPadding(false); root.setOnClickListener(v -> hide()); root.setContentDescription(ui.t("Закрыть меню", "Close the menu"));
+        root.setClipChildren(false); root.setClipToPadding(false); root.setContentDescription(ui.t("Закрыть меню", "Close the menu"));
+        root.setOnClickListener(v -> { if (SystemClock.uptimeMillis() - shown > 400) hide(); }); // a third quick tap of the gesture must not close what the first two opened
         root.addView(panel, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         root.setOnApplyWindowInsetsListener((v, in) -> { Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()); v.setPadding(i.left, i.top, i.right, i.bottom); return in; });
         panel.pull = new Panel.Pull() {
@@ -53,7 +54,8 @@ final class Menu implements Blocks.Host {
     private final BroadcastReceiver system = new BroadcastReceiver() {
         @Override public void onReceive(Context x, Intent i) { closed = SystemClock.uptimeMillis(); gone(); }
     };
-    void start() { if (listening) return; listening = true; live = this; Notes.wake(c); blocks.start(); c.registerReceiver(system, new IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS), Context.RECEIVER_EXPORTED); }
+    private long shown = -1000;
+    void start() { if (listening) return; listening = true; live = this; shown = SystemClock.uptimeMillis(); Notes.wake(c); blocks.start(); c.registerReceiver(system, new IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS), Context.RECEIVER_EXPORTED); }
     void stop() { if (!listening) return; listening = false; if (live == this) live = null; blocks.stop(); c.unregisterReceiver(system); }
 
     /** The same double tap that opens the menu closes it. False when there is nothing to close. */

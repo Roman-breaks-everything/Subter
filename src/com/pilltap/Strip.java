@@ -44,8 +44,11 @@ public class Strip extends Service {
     static boolean hidden(Context c) { try { return Settings.Global.getInt(c.getContentResolver(), "hide_gesture_line", 0) == 1; } catch (RuntimeException e) { return false; } }
     /** Whether the strip takes touches away from apps: all of it when the pill is hidden, else the part above the launcher's window. */
     static boolean overApps(Context c) { return hidden(c) || lift(c) + height(c) > 25; }
-    /** HyperOS 4 sends the double tap to the assistant by itself. */
-    static boolean unneeded(Context c) { try { return "VoiceAssistant".equals(Settings.Secure.getString(c.getContentResolver(), "NavDoubleClick")); } catch (RuntimeException e) { return false; } }
+    /** HyperOS 4 sends the double tap to the assistant by itself, but only while the pill is shown. */
+    static boolean unneeded(Context c) { return sends(c) && !hidden(c); }
+    /** The gesture of the system is there, and hiding the pill has switched it off: seen on HyperOS 4. */
+    static boolean silenced(Context c) { return sends(c) && hidden(c); }
+    private static boolean sends(Context c) { try { return "VoiceAssistant".equals(Settings.Secure.getString(c.getContentResolver(), "NavDoubleClick")); } catch (RuntimeException e) { return false; } }
 
     // --- life of the service
     /** Starts or stops the service as the settings say. */
@@ -54,11 +57,11 @@ public class Strip extends Service {
         try { if (on(c) && Settings.canDrawOverlays(c)) c.startForegroundService(i); else c.stopService(i); }
         catch (RuntimeException e) { Report.note("strip not started: " + e); }
     }
-    static boolean running() { return live != null && live.view != null; }
+    static boolean running() { return live != null && live.view != null && !live.asleep; }
     /** Paints the strip while its settings are open. */
     static void show(boolean v) { shown = v; if (live != null) live.paint(); }
 
-    private final Handler main = new Handler(Looper.getMainLooper()); private Context ui; private WindowManager windows; private View view; private final Taps taps = new Taps();
+    private final Handler main = new Handler(Looper.getMainLooper()); private Context ui; private WindowManager windows; View view; WindowManager.LayoutParams at; private boolean asleep; private final Taps taps = new Taps();
     private final ContentObserver pill = new ContentObserver(main) { @Override public void onChange(boolean self) { place(); } };
 
     @Override public IBinder onBind(Intent i) { return null; }
@@ -82,20 +85,22 @@ public class Strip extends Service {
     @Override public void onDestroy() { if (live == this) live = null; getContentResolver().unregisterContentObserver(pill); remove(); super.onDestroy(); }
 
     // --- the window
-    /** Games and films are watched sideways, so there the strip is taken away. */
+    /** Games and films are watched sideways, so there the strip takes no touches. Its window stays: one added anew would lie over an open panel. */
     private void place() {
-        if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) { remove(); return; }
+        asleep = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE; if (asleep && view == null) return;
         float d = getResources().getDisplayMetrics().density;
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(Math.min(Math.round(width(this) * d), getResources().getDisplayMetrics().widthPixels), Math.round(height(this) * d), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
-        p.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL; p.y = Math.round(lift(this) * d); p.setFitInsetsTypes(0); p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; p.setTitle("SubterStrip");
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
+        // The two focus flags together put the window under the keyboard: without the second one it lies over it, and two quick taps on the space bar open the panel.
+        if (asleep) { p.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE; p.width = p.height = 1; }
+        at = p; p.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL; p.y = Math.round(lift(this) * d); p.setFitInsetsTypes(0); p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; p.setTitle("SubterStrip");
         try {
-            if (view != null) { windows.updateViewLayout(view, p); return; }
+            if (view != null) { windows.updateViewLayout(view, p); paint(); return; }
             View v = new View(ui); v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO); v.setOnTouchListener(this::touch); windows.addView(v, p); view = v; paint(); Report.note("strip placed");
         } catch (RuntimeException e) { Log.w("PillTap", "no strip", e); Report.note("strip refused: " + e); }
     }
     private void remove() { if (view != null) try { windows.removeViewImmediate(view); } catch (RuntimeException e) { Log.w("PillTap", "strip was gone", e); } view = null; }
-    private void paint() { if (view != null) view.setBackground(shown ? Ui.round(0x991F5FE0, 6 * getResources().getDisplayMetrics().density) : null); }
+    private void paint() { if (view != null) view.setBackground(shown && !asleep ? Ui.round(0x991F5FE0, 6 * getResources().getDisplayMetrics().density) : null); }
 
     private float x0, y0; private long t0;
     private boolean touch(View v, MotionEvent e) {
@@ -103,17 +108,20 @@ public class Strip extends Service {
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { x0 = e.getRawX(); y0 = e.getRawY(); t0 = now; }
         else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
             boolean tap = Math.hypot(e.getRawX() - x0, e.getRawY() - y0) < 16 * d && now - t0 < 350; float up = lift(this) + (v.getHeight() - e.getY()) / d;
-            boolean open = tap ? taps.tap(now) : taps.other();
+            boolean open = tap ? taps.tap(now, e.getRawX(), e.getRawY(), ViewConfiguration.get(this).getScaledDoubleTapSlop()) : taps.other();
             Report.note((tap ? "tap" : "not a tap") + " " + Math.round(up) + "dp from the edge, device " + e.getDeviceId() + (open ? " -> double" : ""));
             if (open) main.post(() -> Gate.doubleTap(getApplicationContext()));
         } else if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) taps.other();
         return true;
     }
 
-    /** Two taps in a row. Times are those of arrival: the first tap comes from the launcher with a delay. */
+    /** Two taps in a row at about the same place. Times are those of arrival: the first tap may come from the launcher with a delay. */
     static final class Taps {
-        static final int GAP = 450; private long last = -GAP - 1;
-        boolean tap(long now) { boolean two = now - last <= GAP; last = two ? -GAP - 1 : now; return two; }
+        static final int GAP = 450; private long last = -GAP - 1; private float x, y;
+        /** @param slop how far apart Android itself lets the two taps of a double tap be */
+        boolean tap(long now, float atX, float atY, float slop) {
+            boolean two = now - last <= GAP && Math.hypot(atX - x, atY - y) <= slop; last = two ? -GAP - 1 : now; x = atX; y = atY; return two;
+        }
         boolean other() { last = -GAP - 1; return false; }
     }
 

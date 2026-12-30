@@ -45,7 +45,8 @@ Subter installs as `com.miui.voiceassist`, because HyperOS only sends the double
 
 1. Download the APK from the [latest release](https://github.com/Roman-breaks-everything/Subter/releases/latest). Requires Android 14 or newer.
 2. In the app's system settings, allow **Display over other apps** and, under **Other permissions**, opening windows while running in the background.
-3. Double-tap the pill.
+3. Open Subter and choose what the double tap opens: one app or the panel.
+4. Double-tap the pill.
 
 If nothing happens, run `adb shell settings get secure NavDoubleClick`. It should return `VoiceAssistant`.
 
@@ -59,14 +60,15 @@ The launcher has no double-tap gesture, so Subter adds an invisible tap zone und
 
 ![Double-tap the pill, the panel slides up, the zone can be resized](screenshots/zone.png)
 
-1. Install the beta and allow **Display over other apps**.
+1. Install the beta. In the app's system settings, allow **Display over other apps** and, under **Other permissions**, opening windows while running in the background.
 2. In Subter, go to Action → **Double tap on HyperOS 1–3** and turn it on. On the same screen, enable autostart and set the battery saver to “No restrictions”, so HyperOS doesn't kill it.
 3. Double-tap the pill. While that screen is open, the zone is highlighted in blue, so you can test it right there.
 
 Notes:
 
 - System swipes for Home and Recents keep working.
-- If the pill is hidden in HyperOS settings, the zone is taller and its top part blocks touches to the app underneath. Make it smaller if it gets in the way.
+- If the pill is hidden in HyperOS settings, the zone lies over the app: taps and scrolling inside it don't reach the app. Keep it small.
+- On screens that hide overlays (banking apps, some system settings) the zone is hidden too, so the double tap doesn't work there.
 - The zone is off in landscape.
 - Soft and Liquid glass require HyperOS 4. The panel uses Frosted glass instead.
 - While the zone is on, Android may ignore taps in some system dialogs, such as enabling an accessibility service. Turn the zone off for a moment.
