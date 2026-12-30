@@ -18,7 +18,8 @@ import android.view.*;
  * The launcher keeps its own window over the bottom of the screen (25dp; 20.5dp or 13dp when the pill is hidden), above any window of an app,
  * so swipes that start there never come here. A short tap it gives away: 60 ms after the finger is up it sends the tap to whatever lies
  * below and lets touches through for the next 400 ms, so the second tap comes directly. With the pill hidden the first tap is not
- * sent on. Read in the code of the launcher of HyperOS 1.0.14 for Xiaomi 14.
+ * sent on. In apps that hide the navigation bar the launcher's window takes no touches at all and both taps come directly.
+ * Read in the code of the launchers 4.39.14 of HyperOS 1.0.12 and 1.0.14 for Xiaomi 14; later launchers may differ.
  */
 public class Strip extends Service {
     private static final String ON = "strip", WIDTH = "stripWidth", HEIGHT = "stripHeight", LIFT = "stripLift";
@@ -45,6 +46,11 @@ public class Strip extends Service {
     private static final java.util.List<String> TALL = java.util.Arrays.asList("fuxi", "nuwa", "ishtar", "houji", "shennong");
     /** Height of the launcher's own window in dp: touches that start in it are the launcher's. */
     static float launcherZone(Context c) { return !hidden(c) ? 25 : TALL.contains(Build.DEVICE) ? 20.5f : 13; }
+    /** Only the launchers of HyperOS 1 are known to swallow the first tap when the pill is hidden. Elsewhere two taps must arrive, or one tap would open the panel. */
+    static boolean swallows(Context c) {
+        try { return hidden(c) && swallows(c.getPackageManager().getPackageInfo("com.miui.home", 0).versionName); } catch (Exception e) { return false; }
+    }
+    static boolean swallows(String launcher) { return launcher != null && launcher.matches("[A-Z]+-4\\..*"); }
     /** The part of the strip above the launcher's window takes touches away from apps. */
     static boolean overApps(Context c) { return lift(c) + height(c) > launcherZone(c); }
     /** HyperOS 4 sends the double tap to the assistant by itself. */
@@ -106,8 +112,8 @@ public class Strip extends Service {
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { x0 = e.getRawX(); y0 = e.getRawY(); t0 = now; }
         else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
             boolean tap = Math.hypot(e.getRawX() - x0, e.getRawY() - y0) < 16 * d && now - t0 < 350; float up = lift(this) + (v.getHeight() - e.getY()) / d;
-            boolean lost = hidden(this) && up < launcherZone(this), open = tap ? taps.tap(now, lost) : taps.other();
-            Report.note((tap ? "tap" : "not a tap") + " " + Math.round(up) + "dp from the edge, device " + e.getDeviceId() + (lost ? ", launcher's zone" : "") + (open ? " -> double" : ""));
+            boolean lost = swallows(this) && up < launcherZone(this), open = tap ? taps.tap(now, lost) : taps.other();
+            Report.note((tap ? "tap" : "not a tap") + " " + Math.round(up) + "dp from the edge, device " + e.getDeviceId() + (lost ? ", counted as the second" : "") + (open ? " -> double" : ""));
             if (open) main.post(() -> Gate.doubleTap(getApplicationContext()));
         } else if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) taps.other();
         return true;

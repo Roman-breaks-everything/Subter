@@ -537,6 +537,10 @@ public class PillTapTest {
     }
     /** With the pill hidden the launcher swallows the first tap in its zone. */
     @Test public void theOnlyTapThatComesThroughIsTheSecond() { assertTrue(new Strip.Taps().tap(1000, true)); }
+    @Test public void onlyTheOldLauncherIsTrustedToSwallowATap() {
+        assertTrue(Strip.swallows("RELEASE-4.39.14.8007-04011007")); assertFalse(Strip.swallows("RELEASE-5.39.40.11246-06061612")); assertFalse(Strip.swallows((String) null));
+        Settings.Global.putInt(app.getContentResolver(), "hide_gesture_line", 1); assertFalse("no launcher here", Strip.swallows(app));
+    }
     @Test public void stripKeepsInsideTheLaunchersWindowUnlessThePillIsHidden() {
         assertFalse(Strip.on(app)); assertEquals(25, Strip.height(app)); assertFalse(Strip.overApps(app));
         Settings.Global.putInt(app.getContentResolver(), "hide_gesture_line", 1); assertEquals(36, Strip.height(app)); assertTrue(Strip.overApps(app));

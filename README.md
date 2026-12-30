@@ -27,7 +27,8 @@ This branch, `old-hyperos`, is for phones whose launcher has no double tap on th
 3. Width, height and distance from the edge can be changed; the zone is painted while its settings are open. With the pill hidden in HyperOS the zone is higher by default, and its upper part takes touches from apps.
 4. There can be a separate icon that opens the panel at once, for example for the Quick ball.
 5. Soft and Liquid glass need HyperOS 4. Here the panel is frosted, with the blur of HyperOS 3 or of Android itself.
-6. If something fails, **Copy the report** on the same screen and attach it to an issue. It holds the phone model, system version, zone settings and the last touches in the zone.
+6. While the zone is on, Android may refuse taps in a few of its own dialogs, such as switching on an accessibility service ("an app is obscuring a permission request"). Switch the zone off for that moment.
+7. If something fails, **Copy the report** on the same screen and attach it to an issue. It holds the phone model, system version, zone settings and the last touches in the zone.
 
 ## What it does
 
