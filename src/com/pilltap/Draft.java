@@ -10,7 +10,7 @@ import java.util.*;
 /** Changes of the menu wait here until "Save". The menu itself reads the saved settings, a trial run reads these. */
 final class Draft {
     /** Not about the menu, saved at once. */
-    private static final Set<String> OTHER = Set.of("double", "lang");
+    private static final Set<String> OTHER = Set.of("double", "lang", "strip", "stripWidth", "stripHeight", "stripLift");
 
     /** Starts from the saved settings; unsaved changes survive leaving the app. */
     static SharedPreferences of(Context c) {

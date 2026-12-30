@@ -530,21 +530,27 @@ public class PillTapTest {
 
     // --- the double tap on HyperOS 1 to 3
     @Test public void twoTapsInARowAreADouble() {
-        Strip.Taps t = new Strip.Taps(); assertFalse(t.tap(1000, false)); assertTrue(t.tap(1200, false)); assertFalse("the third starts anew", t.tap(1300, false));
+        Strip.Taps t = new Strip.Taps(); assertFalse(t.tap(1000)); assertTrue(t.tap(1200)); assertFalse("the third starts anew", t.tap(1300));
     }
     @Test public void slowOrBrokenTapsAreNot() {
-        Strip.Taps t = new Strip.Taps(); assertFalse(t.tap(1000, false)); assertFalse(t.tap(1000 + Strip.Taps.GAP + 1, false)); t.other(); assertFalse(t.tap(1600, false));
+        Strip.Taps t = new Strip.Taps(); assertFalse(t.tap(1000)); assertFalse(t.tap(1000 + Strip.Taps.GAP + 1)); t.other(); assertFalse(t.tap(1600));
     }
-    /** With the pill hidden the launcher swallows the first tap in its zone. */
-    @Test public void theOnlyTapThatComesThroughIsTheSecond() { assertTrue(new Strip.Taps().tap(1000, true)); }
-    @Test public void onlyTheOldLauncherIsTrustedToSwallowATap() {
-        assertTrue(Strip.swallows("RELEASE-4.39.14.8007-04011007")); assertFalse(Strip.swallows("RELEASE-5.39.40.11246-06061612")); assertFalse(Strip.swallows((String) null));
-        Settings.Global.putInt(app.getContentResolver(), "hide_gesture_line", 1); assertFalse("no launcher here", Strip.swallows(app));
-    }
-    @Test public void stripKeepsInsideTheLaunchersWindowUnlessThePillIsHidden() {
+    /** A phone with the pill hidden sent every tap to the zone: one tap alone must never count. */
+    @Test public void oneTapIsNeverADouble() { Strip.Taps t = new Strip.Taps(); for (int i = 0; i < 5; i++) assertFalse(t.tap(1000 + i * 3000)); }
+    @Test public void zoneSaysWhenItTakesTouchesFromApps() {
         assertFalse(Strip.on(app)); assertEquals(25, Strip.height(app)); assertFalse(Strip.overApps(app));
-        Settings.Global.putInt(app.getContentResolver(), "hide_gesture_line", 1); assertEquals(36, Strip.height(app)); assertTrue(Strip.overApps(app));
-        Strip.height(app, 20); Strip.lift(app, 10); assertEquals(20, Strip.height(app)); Strip.reset(app); assertEquals(36, Strip.height(app)); assertEquals(0, Strip.lift(app));
+        Strip.height(app, 20); Strip.lift(app, 10); assertTrue(Strip.overApps(app)); Strip.reset(app); assertEquals(25, Strip.height(app)); assertEquals(0, Strip.lift(app));
+        Settings.Global.putInt(app.getContentResolver(), "hide_gesture_line", 1); assertEquals(25, Strip.height(app)); assertTrue("without the pill there is no window of the launcher above", Strip.overApps(app));
+    }
+    /** "Save" on the menu page used to switch the zone off and reset its size. */
+    @Test public void savingTheMenuKeepsTheZone() {
+        Draft.of(app); ShadowSettings.setCanDrawOverlays(true); Strip.on(app, true); Strip.width(app, 300); Strip.height(app, 12);
+        List<String> m = Actions.menu(Draft.of(app)); Collections.reverse(m); Actions.saveMenu(Draft.of(app), m); Draft.save(app);
+        assertTrue(Strip.on(app)); assertEquals(300, Strip.width(app)); assertEquals(12, Strip.height(app)); assertEquals(m, Actions.menu(app));
+        Draft.drop(app); assertTrue(Strip.on(app)); assertEquals(300, Strip.width(app));
+    }
+    @Test public void clockMayBeAskedForTimers() throws Exception {
+        assertTrue(Arrays.asList(app.getPackageManager().getPackageInfo(app.getPackageName(), PackageManager.GET_PERMISSIONS).requestedPermissions).contains("com.android.alarm.permission.SET_ALARM"));
     }
     @Test public void stripRunsOnlyWhenOnAndAllowed() {
         ShadowSettings.setCanDrawOverlays(false); Strip.on(app, true); assertNull(shadowOf(app).getNextStartedService());

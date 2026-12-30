@@ -56,7 +56,8 @@ public class ZoneActivity extends Activity {
             getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Subter", Report.text(this))); Actions.toast(this, ui.t("Отчёт скопирован", "Report copied")); }));
     }
     private void warn() {
-        warning.setText(Strip.overApps(this) ? ui.t("Верх зоны выступает над полосой системы. Там нажатия и прокрутка не дойдут до приложения.", "The top of the zone is above the system's strip. Taps and scrolling there will not reach the app.")
+        warning.setText(Strip.hidden(this) ? ui.t("Полоска скрыта, поэтому зона лежит поверх приложения: нажатия и прокрутка в ней до него не дойдут.", "The pill is hidden, so the zone lies over the app: taps and scrolling in it will not reach the app.")
+                : Strip.overApps(this) ? ui.t("Верх зоны выступает над полосой системы. Там нажатия и прокрутка не дойдут до приложения.", "The top of the zone is above the system's strip. Taps and scrolling there will not reach the app.")
                 : ui.t("Зона целиком внутри полосы системы, приложениям мешает только в тапах по самой полоске.", "The zone is inside the system's strip. Apps only lose taps on the pill itself."));
     }
     private View toggle(String name, boolean on, Runnable run) {
