@@ -1,0 +1,11 @@
+out/
+build/
+.gradle/
+local.properties
+build.local
+*.keystore
+*.idsig
+*.apk
+!release/*.apk
+DESIGN.md
+probe_glass/

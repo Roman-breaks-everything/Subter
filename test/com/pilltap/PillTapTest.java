@@ -1,0 +1,530 @@
+package com.pilltap;
+
+import static org.junit.Assert.*;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.app.*;
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStatsManager;
+import android.content.*;
+import android.content.pm.*;
+import android.media.AudioManager;
+import android.provider.Settings;
+import android.view.*;
+import android.widget.*;
+import com.xiaomi.voiceassistant.VoiceService;
+import java.util.*;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import org.robolectric.*;
+import org.robolectric.annotation.*;
+import org.robolectric.shadows.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 35)
+public class PillTapTest {
+    static final String CLAUDE = "com.anthropic.claude";
+    Application app;
+
+    @Before public void setUp() {
+        app = RuntimeEnvironment.getApplication(); Actions.prefs(app).edit().putString("lang", "ru").commit(); blocks(false); Menu.live = null; Menu.closed = 0;
+        installApp(CLAUDE); installApp("com.a"); installApp("com.b"); installHome("com.home");
+    }
+
+    void blocks(boolean on) { for (Blocks.Kind k : Blocks.Kind.values()) k.set(app, on); }
+    void installApp(String pkg) { install(pkg, Intent.CATEGORY_LAUNCHER); }
+    void installHome(String pkg) { install(pkg, Intent.CATEGORY_HOME); }
+    void install(String pkg, String category) {
+        ShadowPackageManager pm = shadowOf(app.getPackageManager());
+        PackageInfo p = new PackageInfo(); p.packageName = pkg; p.applicationInfo = new ApplicationInfo();
+        p.applicationInfo.packageName = pkg; p.applicationInfo.name = pkg; pm.installPackage(p);
+        pm.setApplicationIcon(pkg, new android.graphics.drawable.ColorDrawable(0));
+        ComponentName c = new ComponentName(pkg, pkg + ".Main"); pm.addActivityIfNotPresent(c);
+        IntentFilter f = new IntentFilter(Intent.ACTION_MAIN); f.addCategory(category); f.addCategory(Intent.CATEGORY_DEFAULT);
+        pm.addIntentFilterForActivity(c, f);
+    }
+
+    /** Long enough for the animation, the pause and the action after it. */
+    static void settle() { ShadowLooper.idleMainLooper(3, java.util.concurrent.TimeUnit.SECONDS); }
+    Intent started() { return shadowOf(app).getNextStartedActivity(); }
+    void tap(Intent i) { Robolectric.buildService(VoiceService.class, i).create().startCommand(0, 1); }
+    static Intent gesture(String type) { return new Intent(Intent.ACTION_ASSIST).putExtra("triggerType", type); }
+
+    // --- the launcher side
+    @Test public void doubleTapOpensClaudeByDefault() {
+        tap(gesture("NavDoubleClick")); assertEquals(CLAUDE, started().getComponent().getPackageName());
+    }
+    @Test public void doubleTapRecognisedByStartKeyOnly() {
+        tap(new Intent().putExtra("voice_assist_start_from_key", "double_click_full_screen_gesture_line"));
+        assertEquals(CLAUDE, started().getComponent().getPackageName());
+    }
+    @Test public void otherTriggersAndNullDoNothing() {
+        tap(gesture("NavLongPress")); tap(new Intent()); tap(null); assertNull(started());
+    }
+    @Test public void chosenActionIsUsed() {
+        Actions.prefs(app).edit().putString("double", "app:com.b").commit();
+        tap(gesture("NavDoubleClick")); assertEquals("com.b", started().getComponent().getPackageName());
+    }
+    @Test public void removedAppDoesNotCrash() {
+        Actions.prefs(app).edit().putString("double", "app:gone").commit();
+        tap(gesture("NavDoubleClick")); assertNull(started());
+        assertEquals("Приложение не установлено", ShadowToast.getTextOfLatestToast());
+    }
+    @Test public void serviceStopsItself() {
+        Service s = Robolectric.buildService(VoiceService.class, gesture("NavDoubleClick")).create().startCommand(0, 1).get();
+        assertTrue(shadowOf(s).isStoppedBySelf());
+    }
+
+    // --- permissions
+    @Test public void missingPermissionOpensItsOwnScreen() {
+        special(AppOpsManager.MODE_IGNORED);
+        Map<String, String> want = new LinkedHashMap<>();
+        want.put("rotate", Settings.ACTION_MANAGE_WRITE_SETTINGS); want.put("dnd", Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
+        want.put("prev", Settings.ACTION_USAGE_ACCESS_SETTINGS); want.put("clear", Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+        want.put("lock", android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
+        for (Map.Entry<String, String> e : want.entrySet()) {
+            Actions.run(app, e.getKey()); Intent i = started();
+            assertNotNull(e.getKey(), i); assertEquals(e.getKey(), e.getValue(), i.getAction());
+        }
+    }
+    @Test public void everyFreeActionRunsWithoutFailure() {
+        for (Map.Entry<String, Actions.Info> e : Actions.ALL.entrySet()) if (e.getValue().need == Actions.Need.NONE) {
+            ShadowToast.reset(); Actions.run(app, e.getKey());
+            String t = ShadowToast.getTextOfLatestToast();
+            assertFalse(e.getKey() + ": " + t, t != null && (t.startsWith("Не получилось") || t.startsWith("Действие")));
+        }
+    }
+
+    // --- actions
+    @Test public void autoRotateFlipsBothWays() {
+        shadowOf(app.getSystemService(AppOpsManager.class)).setMode(AppOpsManager.OPSTR_WRITE_SETTINGS,
+                android.os.Process.myUid(), app.getPackageName(), AppOpsManager.MODE_ALLOWED);
+        ContentResolver r = app.getContentResolver(); Settings.System.putInt(r, Settings.System.ACCELEROMETER_ROTATION, 1);
+        Actions.run(app, "rotate"); assertEquals(0, Settings.System.getInt(r, Settings.System.ACCELEROMETER_ROTATION, -1));
+        Actions.run(app, "rotate"); assertEquals(1, Settings.System.getInt(r, Settings.System.ACCELEROMETER_ROTATION, -1));
+    }
+    @Test public void ringerCyclesThroughThreeModes() {
+        shadowOf(app.getSystemService(NotificationManager.class)).setNotificationPolicyAccessGranted(true);
+        AudioManager a = app.getSystemService(AudioManager.class); a.setRingerMode(AudioManager.RINGER_MODE_NORMAL);
+        int[] want = {AudioManager.RINGER_MODE_VIBRATE, AudioManager.RINGER_MODE_SILENT, AudioManager.RINGER_MODE_NORMAL};
+        for (int w : want) { Actions.run(app, "silent"); assertEquals(w, a.getRingerMode()); }
+    }
+    @Test public void dndTurnsOnAndOff() {
+        NotificationManager n = app.getSystemService(NotificationManager.class); shadowOf(n).setNotificationPolicyAccessGranted(true);
+        n.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL);
+        Actions.run(app, "dnd"); assertEquals(NotificationManager.INTERRUPTION_FILTER_PRIORITY, n.getCurrentInterruptionFilter());
+        Actions.run(app, "dnd"); assertEquals(NotificationManager.INTERRUPTION_FILTER_ALL, n.getCurrentInterruptionFilter());
+    }
+    void used(String... pkgs) {
+        shadowOf(app.getSystemService(AppOpsManager.class)).setMode(AppOpsManager.OPSTR_GET_USAGE_STATS,
+                android.os.Process.myUid(), app.getPackageName(), AppOpsManager.MODE_ALLOWED);
+        ShadowUsageStatsManager u = shadowOf(app.getSystemService(UsageStatsManager.class));
+        long t = System.currentTimeMillis() - 60_000;
+        for (String p : pkgs) u.addEvent(p, t += 1000, UsageEvents.Event.ACTIVITY_RESUMED);
+    }
+    @Test public void previousAppSkipsLauncherAndRepeats() {
+        used("com.a", "com.home", "com.b", "com.home", "com.b", "com.home", "com.miui.voiceassist");
+        Actions.run(app, "prev"); assertEquals("com.a", started().getComponent().getPackageName());
+    }
+    @Test public void previousAppWithoutHistoryOnlyTells() {
+        used("com.a"); Actions.run(app, "prev"); assertNull(started());
+    }
+    @Test public void appInfoIsForTheForegroundApp() {
+        used("com.a", "com.b"); Actions.run(app, "info"); assertEquals("package:com.b", started().getDataString());
+    }
+    @Test public void unknownActionDoesNotCrash() { Actions.run(app, "torch"); Actions.run(app, ""); }
+
+    // --- menu
+    GridLayout grid(Activity a) { return ((MenuActivity) a).panel.grid; }
+    MenuActivity openMenu(String items) {
+        if (items != null) Actions.prefs(app).edit().putString("menu", items).commit();
+        return Robolectric.buildActivity(MenuActivity.class).setup().get();
+    }
+    @Test public void menuShowsDefaults() { assertTrue(grid(openMenu(null)).getChildCount() >= 7); }
+    @Test public void menuTapRunsActionAndCloses() {
+        MenuActivity m = openMenu("app:com.b"); grid(m).getChildAt(0).performClick(); settle(); assertTrue(m.isFinishing()); assertEquals("com.b", started().getComponent().getPackageName());
+    }
+    @Test public void menuSurvivesEmptyUnknownAndRemoved() {
+        MenuActivity empty = openMenu(""); assertTrue(empty.isFinishing());
+        assertEquals(SettingsActivity.class.getName(), started().getComponent().getClassName());
+        assertEquals(1, grid(openMenu("torch,app:gone,,play")).getChildCount());
+    }
+
+    // --- beside the tiles
+    android.media.session.MediaSession music(boolean playing) {
+        shadowOf(app.getSystemService(NotificationManager.class)).setNotificationListenerAccessGranted(new ComponentName(app, Notes.class), true);
+        android.media.session.MediaSession s = new android.media.session.MediaSession(app, "t"); android.media.session.MediaController m = s.getController();
+        ShadowMediaController sm = shadowOf(m); sm.setPackageName("com.a"); state(m, playing);
+        sm.setMetadata(new android.media.MediaMetadata.Builder().putString(android.media.MediaMetadata.METADATA_KEY_TITLE, "Песня").putString(android.media.MediaMetadata.METADATA_KEY_ARTIST, "Группа").build());
+        shadowOf(app.getSystemService(android.media.session.MediaSessionManager.class)).addController(m); return s;
+    }
+    static void state(android.media.session.MediaController m, boolean playing) {
+        shadowOf(m).setPlaybackState(new android.media.session.PlaybackState.Builder().setActions(android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT)
+                .setState(playing ? android.media.session.PlaybackState.STATE_PLAYING : android.media.session.PlaybackState.STATE_PAUSED, 0, 1).build());
+    }
+    SeekBar bar(View v, String name) { if (v instanceof SeekBar && name.contentEquals(v.getContentDescription())) return (SeekBar) v;
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) { SeekBar b = bar(((ViewGroup) v).getChildAt(i), name); if (b != null) return b; } return null; }
+    void slide(SeekBar b, int to) { // as a finger does: the listener hears user == true
+        shadowOf(b).getOnSeekBarChangeListener().onProgressChanged(b, to, true);
+    }
+    @Test public void musicRowShowsTheTrackAndSkips() {
+        blocks(true); music(true); MenuActivity m = openMenu("play"); assertTrue(texts(page(m)).contains("Песня")); assertTrue(texts(page(m)).contains("Группа"));
+        assertNotNull(find(page(m), "Пауза")); assertTrue(find(page(m), "Следующий трек").isEnabled()); assertFalse(find(page(m), "Предыдущий трек").isEnabled());
+        press(page(m), "Следующий трек"); assertFalse("the menu stays", m.isFinishing()); press(page(m), "Песня"); assertTrue(m.isFinishing());
+        settle(); assertEquals("com.a", started().getComponent().getPackageName());
+    }
+    @Test public void musicRowIsHiddenWithoutMusicOrPermission() {
+        blocks(true); MenuActivity m = openMenu("play"); assertNull(find(page(m), "Следующий трек"));
+        shadowOf(app.getSystemService(NotificationManager.class)).setNotificationListenerAccessGranted(new ComponentName(app, Notes.class), true);
+        assertNull(find(page(openMenu("play")), "Следующий трек"));
+    }
+    @Test public void pausedTrackCanBeResumed() { blocks(true); music(false); assertNotNull(find(page(openMenu("play")), "Продолжить")); }
+    @Test public void slidersChangeVolumeAndBrightness() {
+        blocks(true); special(AppOpsManager.MODE_ALLOWED); MenuActivity m = openMenu("home"); AudioManager a = app.getSystemService(AudioManager.class);
+        slide(bar(page(m), "Громкость"), 3); assertEquals(3, a.getStreamVolume(AudioManager.STREAM_MUSIC));
+        slide(bar(page(m), "Яркость"), 1000); assertEquals(255, Settings.System.getInt(app.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 0));
+        slide(bar(page(m), "Яркость"), 0); assertEquals(1, Settings.System.getInt(app.getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 0)); assertFalse(m.isFinishing());
+        slide(bar(page(m), "Яркость"), 500); assertEquals("at once", (Modes.brightness(500) - 1) / 254f, m.getWindow().getAttributes().screenBrightness, .001);
+    }
+    @Test public void autoBrightnessIsShownAndSwitched() {
+        blocks(true); special(AppOpsManager.MODE_ALLOWED); Modes.setAuto(app, true); MenuActivity m = openMenu("home"); View v = find(page(m), "Автояркость"); assertTrue(v.isSelected()); assertEquals("Включено", v.getStateDescription());
+        slide(bar(page(m), "Яркость"), 500); v.performClick(); assertFalse(Modes.auto(app)); assertFalse(v.isSelected()); assertEquals(-1, m.getWindow().getAttributes().screenBrightness, 0); v.performClick(); assertTrue(Modes.auto(app)); assertFalse(m.isFinishing());
+        special(AppOpsManager.MODE_IGNORED); v.performClick(); settle(); assertTrue(m.isFinishing()); assertEquals(Settings.ACTION_MANAGE_WRITE_SETTINGS, started().getAction());
+    }
+    @Test public void switchTilesShowTheirState() {
+        special(AppOpsManager.MODE_ALLOWED); NotificationManager n = app.getSystemService(NotificationManager.class); shadowOf(n).setNotificationPolicyAccessGranted(true); AudioManager a = app.getSystemService(AudioManager.class); ContentResolver r = app.getContentResolver();
+        for (String shape : new String[]{"circle", "none"}) for (boolean on : new boolean[]{true, false}) {
+            Actions.prefs(app).edit().putString("shape", shape).commit(); Settings.System.putInt(r, Settings.System.ACCELEROMETER_ROTATION, on ? 1 : 0); Modes.setAuto(app, on);
+            n.setInterruptionFilter(on ? NotificationManager.INTERRUPTION_FILTER_PRIORITY : NotificationManager.INTERRUPTION_FILTER_ALL); a.setRingerMode(on ? AudioManager.RINGER_MODE_VIBRATE : AudioManager.RINGER_MODE_NORMAL);
+            GridLayout g = grid(openMenu("rotate,dnd,autobright,silent,home")); for (int i = 0; i < 4; i++) { assertEquals(shape + i, on, g.getChildAt(i).isSelected()); assertNotNull(g.getChildAt(i).getStateDescription()); }
+            assertFalse(g.getChildAt(4).isSelected()); assertNull(g.getChildAt(4).getStateDescription()); assertTrue(texts(g.getChildAt(3)).contains(on ? "Вибрация" : "Звук включён"));
+        }
+        a.setRingerMode(AudioManager.RINGER_MODE_SILENT); assertTrue(texts(grid(openMenu("silent"))).contains("Без звука"));
+    }
+    @Test public void brightnessCurveGoesThereAndBack() {
+        int last = 0; for (int i = 0; i <= 1000; i++) { int v = Modes.brightness(i); assertTrue(v >= last && v >= 1 && v <= 255); last = v; }
+        for (int v = 1; v <= 255; v++) assertEquals(v, Modes.brightness(Modes.slider(v)), 1);
+    }
+    @Test public void brightnessWithoutPermissionAsksForIt() {
+        blocks(true); special(AppOpsManager.MODE_IGNORED); MenuActivity m = openMenu("home"); assertNull(bar(page(m), "Яркость")); press(page(m), "Разрешить менять яркость");
+        settle(); assertEquals(Settings.ACTION_MANAGE_WRITE_SETTINGS, started().getAction());
+    }
+    @Test public void darkThemeSwitchesBothWays() {
+        blocks(true); UiModeManager u = app.getSystemService(UiModeManager.class); MenuActivity m = openMenu("home"); press(page(m), "Тёмная тема");
+        assertEquals(UiModeManager.MODE_NIGHT_YES, u.getNightMode()); assertFalse(m.isFinishing()); assertTrue(Modes.setDark(app, false)); assertEquals(UiModeManager.MODE_NIGHT_NO, u.getNightMode());
+    }
+    @Test public void redrawForDarkThemeKeepsTheMenu() {
+        blocks(true); org.robolectric.android.controller.ActivityController<MenuActivity> k = Robolectric.buildActivity(MenuActivity.class).setup();
+        k.recreate(); assertFalse(k.get().isFinishing()); assertNotNull(find(page(k.get()), "Тёмная тема"));
+    }
+    @Test public void readingModeSwitchesWhenTheSystemAllows() {
+        blocks(true); special(AppOpsManager.MODE_ALLOWED); MenuActivity m = openMenu("home"); press(page(m), "Режим чтения"); assertTrue(Modes.reading(app)); assertTrue(find(page(m), "Режим чтения").isSelected());
+        press(page(m), "Режим чтения"); assertFalse(Modes.reading(app));
+    }
+    @Test public void holdingATileOpensItsSettings() {
+        MenuActivity m = openMenu("app:com.b,bt"); assertTrue(grid(m).getChildAt(0).performLongClick()); settle(); assertTrue(m.isFinishing());
+        Intent i = started(); assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, i.getAction()); assertEquals("package:com.b", i.getDataString()); assertNull(started());
+        for (String id : Actions.ALL.keySet()) if (!id.equals("camera") && !id.equals("timer")) assertTrue(id + " has only the general screen", Actions.settingsOf(app, id).size() > 1);
+    }
+    void answers(String pkg, String action) {
+        installApp(pkg); IntentFilter f = new IntentFilter(action); f.addCategory(Intent.CATEGORY_DEFAULT);
+        try { shadowOf(app.getPackageManager()).addIntentFilterForActivity(new ComponentName(pkg, pkg + ".Main"), f); } catch (Exception e) { throw new RuntimeException(e); }
+    }
+    @Test public void cameraAndAssistantOpenWithoutAsking() {
+        answers("org.codeaurora.snapcam", android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA); answers("com.android.camera", android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
+        Actions.run(app, "camera"); assertEquals("com.android.camera", started().getPackage()); assertEquals("package:com.android.camera", Actions.settingsOf(app, "camera").get(0).getDataString());
+        answers("com.a", Intent.ACTION_ASSIST); answers("com.b", Intent.ACTION_ASSIST); Settings.Secure.putString(app.getContentResolver(), "assistant", "com.b/com.b.Main"); Actions.run(app, "assist"); assertEquals("com.b", started().getPackage());
+    }
+    @Test public void holdingFallsBackWhenTheScreenIsAbsent() {
+        shadowOf(app).checkActivities(true); shadowOf(app.getPackageManager()).addActivityIfNotPresent(new ComponentName("s", "s.S"));
+        IntentFilter f = new IntentFilter(Settings.ACTION_DISPLAY_SETTINGS); f.addCategory(Intent.CATEGORY_DEFAULT);
+        try { shadowOf(app.getPackageManager()).addIntentFilterForActivity(new ComponentName("s", "s.S"), f); } catch (Exception e) { throw new RuntimeException(e); }
+        Actions.settings(app, "x_read"); assertEquals(Settings.ACTION_DISPLAY_SETTINGS, started().getAction()); Actions.settings(app, "bt"); assertEquals("Не получилось открыть настройки", ShadowToast.getTextOfLatestToast());
+    }
+    @Test public void blocksAreTurnedOffInSettings() {
+        blocks(true); special(AppOpsManager.MODE_IGNORED); SettingsActivity s = settings(); assertTrue(texts(page(s)).contains("Рядом с плитками"));
+        Blocks.Kind.VOLUME.set(app, false); MenuActivity m = openMenu("home"); assertNull(bar(page(m), "Громкость")); assertNotNull(find(page(m), "Режим чтения"));
+        for (Blocks.Kind k : Blocks.Kind.values()) k.set(app, false); s = settings(); press(page(s), "Ползунок звука"); assertTrue(Blocks.Kind.VOLUME.on(Draft.of(app)));
+        press(page(s), "Ползунок звука"); assertFalse(Blocks.Kind.VOLUME.on(Draft.of(app))); press(page(s), "Ползунок, тёмная"); assertTrue(Blocks.Kind.BRIGHTNESS.on(Draft.of(app))); assertTrue(texts(sheet()).contains("Нужно разрешение Android"));
+    }
+
+    // --- settings
+    List<String> texts(View v) {
+        List<String> r = new ArrayList<>();
+        if (v instanceof TextView) r.add(((TextView) v).getText().toString());
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) r.addAll(texts(((ViewGroup) v).getChildAt(i)));
+        return r;
+    }
+    /** Smallest clickable view that shows or announces the text. */
+    View find(View v, String start) {
+        if (v.getVisibility() != View.VISIBLE) return null;
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) { View f = find(((ViewGroup) v).getChildAt(i), start); if (f != null) return f; }
+        if (!v.hasOnClickListeners()) return null;
+        if (v.getContentDescription() != null && v.getContentDescription().toString().startsWith(start)) return v;
+        for (String t : texts(v)) if (t.startsWith(start)) return v;
+        return null;
+    }
+    void press(View root, String start) { View v = find(root, start); assertNotNull(start + " in " + texts(root), v); v.performClick(); ShadowLooper.idleMainLooper(); }
+    List<String> menu() { return Actions.menu(Draft.of(app)); }
+    Look look() { return Look.of(Draft.of(app)); }
+    Activity design() { Draft.drop(app); return Robolectric.buildActivity(DesignActivity.class).setup().get(); }
+    SettingsActivity settings() { Draft.drop(app); return Robolectric.buildActivity(SettingsActivity.class).setup().get(); }
+    View page(Activity a) { return a.getWindow().getDecorView(); }
+    View sheet() { Dialog d = ShadowDialog.getLatestDialog(); assertTrue(d.isShowing()); View v = d.getWindow().getDecorView();
+        v.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(9000, View.MeasureSpec.EXACTLY)); v.layout(0, 0, 1080, 9000); return v; }
+    void loaded() throws Exception { for (int i = 0; i < 20; i++) { Thread.sleep(20); ShadowLooper.idleMainLooper(); } }
+
+    @Test public void removingEveryTileWorksAndCanBeUndone() {
+        Actions.prefs(app).edit().putString("menu", "play,volume").commit(); SettingsActivity s = settings();
+        press(page(s), "Пауза"); press(sheet(), "Убрать"); assertEquals(Arrays.asList("volume"), menu());
+        press(page(s), "Отменить"); assertEquals(Arrays.asList("play", "volume"), menu());
+        press(page(s), "Пауза"); press(sheet(), "Убрать"); press(page(s), "Громкость"); press(sheet(), "Убрать");
+        assertTrue(menu().isEmpty()); assertFalse(texts(page(s)).contains("—"));
+    }
+    @Test public void tilesMoveByButtons() {
+        Actions.prefs(app).edit().putString("menu", "play,volume,home").commit(); SettingsActivity s = settings();
+        press(page(s), "Громкость"); press(sheet(), "Подвинуть назад"); assertEquals(Arrays.asList("volume", "play", "home"), menu());
+        assertNull(find(sheet(), "Подвинуть назад")); press(sheet(), "Подвинуть вперёд"); press(sheet(), "Подвинуть вперёд");
+        assertEquals(Arrays.asList("play", "home", "volume"), menu()); assertNull(find(sheet(), "Подвинуть вперёд"));
+    }
+    @Test public void pickingDoubleTapActionIsSaved() {
+        SettingsActivity s = settings(); press(page(s), CLAUDE); press(sheet(), "Меню с плитками");
+        assertEquals("menu", Actions.doubleTap(app)); assertNotNull(find(page(s), "Плитки меню"));
+        tap(gesture("NavDoubleClick")); assertEquals(MenuActivity.class.getName(), started().getComponent().getClassName());
+    }
+    @Test public void severalAppsAreAddedAtOnce() throws Exception {
+        Actions.prefs(app).edit().putString("menu", "play,app:com.a").commit(); SettingsActivity s = settings();
+        press(page(s), "Добавить"); press(sheet(), "Установленные приложения"); loaded();
+        press(sheet(), CLAUDE); press(sheet(), "com.b"); View had = find(sheet(), "com.a"); assertFalse("already in the menu", had != null && texts(had).contains("com.a")); press(sheet(), "Добавить: 2");
+        assertEquals(Arrays.asList("play", "app:com.a", "app:" + CLAUDE, "app:com.b"), menu());
+    }
+    EditText field(View v) { if (v instanceof EditText) return (EditText) v;
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) { EditText f = field(((ViewGroup) v).getChildAt(i)); if (f != null) return f; } return null; }
+    @Test public void searchFindsActionsAndApps() throws Exception {
+        SettingsActivity s = settings(); press(page(s), "Добавить"); loaded();
+        field(sheet()).setText("ГРОМК"); View v = sheet(); assertNotNull(find(v, "Громкость")); assertNull(find(v, "Камера"));
+        field(sheet()).setText("com.b"); assertNotNull(find(sheet(), "com.b"));
+        field(sheet()).setText("zzz"); assertTrue(texts(sheet()).contains("Ничего не нашлось."));
+        press(sheet(), "Очистить"); assertNotNull(find(sheet(), "Главный экран"));
+    }
+    @Test public void choosingActionExplainsItsPermission() {
+        special(AppOpsManager.MODE_IGNORED); Actions.prefs(app).edit().putString("menu", "play").commit(); SettingsActivity s = settings();
+        press(page(s), "Добавить"); press(sheet(), "Автоповорот"); assertTrue(texts(sheet()).contains("Нужно разрешение Android"));
+        press(sheet(), "Открыть"); Intent i = shadowOf(s).getNextStartedActivity(); assertEquals(Settings.ACTION_MANAGE_WRITE_SETTINGS, i.getAction());
+    }
+    @Test public void permissionListFollowsTheChoice() {
+        special(AppOpsManager.MODE_ALLOWED); Actions.prefs(app).edit().putString("menu", "rotate").commit();
+        assertTrue(texts(page(settings())).contains("Всё нужное выдано, действия сработают без вопросов."));
+        special(AppOpsManager.MODE_IGNORED); assertTrue(texts(page(settings())).contains("Выдать"));
+        Actions.prefs(app).edit().putString("menu", "play").commit(); assertTrue(texts(page(settings())).contains("Выбранным действиям разрешения не нужны."));
+    }
+    @Test public void nameIsSubterEverywhere() {
+        assertEquals("Subter", app.getString(com.miui.voiceassist.R.string.app_name));
+        for (Activity a : new Activity[]{settings(), Robolectric.buildActivity(AboutActivity.class).setup().get()}) { assertTrue(texts(page(a)).contains("Subter")); for (String t : texts(page(a))) assertFalse(t, t.contains("PillTap") || t.contains("pilltap")); }
+    }
+    @Test public void languageSwitches() {
+        SettingsActivity s = settings(); press(page(s), "Язык"); press(sheet(), "English");
+        assertTrue(texts(page(settings())).contains("Settings")); assertEquals("Camera", Actions.title(app, "camera"));
+        for (String t : texts(page(settings()))) assertFalse(t, t.matches("(?s).*[А-Яа-я].*"));
+    }
+
+    // --- icons of apps
+    static android.graphics.drawable.Drawable plain(int color) { return new android.graphics.drawable.ColorDrawable(color); }
+    /** A disc in the middle, as a logo. */
+    static android.graphics.drawable.Drawable disc(int color) {
+        return new android.graphics.drawable.Drawable() { final android.graphics.Paint p = new android.graphics.Paint(1); { p.setColor(color); }
+            public void draw(android.graphics.Canvas c) { c.drawCircle(getBounds().exactCenterX(), getBounds().exactCenterY(), getBounds().width() * .16f, p); }
+            public void setAlpha(int a) { } public void setColorFilter(android.graphics.ColorFilter f) { } public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; } };
+    }
+    static int alpha(android.graphics.Bitmap b, float x, float y) { return b.getPixel((int) (b.getWidth() * x), (int) (b.getHeight() * y)) >>> 24; }
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) public void glyphIsTheDrawingNotThePlate() {
+        int[][] pairs = {{0xFFFFFFFF, 0xFF000000}, {0xFF000000, 0xFFFFFFFF}, {0xFF20A060, 0xFFFFFFFF}, {0xFFFFFFFF, 0xFFE03030}, {0xFF808080, 0xFFC05050}};
+        for (int[] k : pairs) { android.graphics.Bitmap b = Glyph.make(new android.graphics.drawable.AdaptiveIconDrawable(plain(k[0]), disc(k[1]))); String w = Integer.toHexString(k[0]) + " " + Integer.toHexString(k[1]);
+            assertNotNull(w, b); assertTrue(w, alpha(b, .5f, .5f) > 200); assertTrue(w, alpha(b, .04f, .04f) < 40); }
+        assertNull("nothing drawn", Glyph.make(new android.graphics.drawable.AdaptiveIconDrawable(plain(0xFF3366FF), plain(0))));
+        android.graphics.Bitmap own = Glyph.make(new android.graphics.drawable.AdaptiveIconDrawable(plain(-1), plain(0xFF123456), disc(0xFF000000))); assertTrue(alpha(own, .5f, .5f) > 200); assertTrue(alpha(own, .04f, .04f) < 40);
+    }
+    @Test public void appIconModeIsKeptPerApp() {
+        Actions.prefs(app).edit().putString("menu", "app:com.b,home").commit(); SettingsActivity s = settings(); press(page(s), "com.b"); press(sheet(), "Значок"); press(sheet(), "Буква");
+        assertEquals("letter", look().app("com.b")); assertEquals("mono", look().app("com.a")); assertEquals("mono", Look.of(app).app("com.b")); press(page(s), "Меню"); press(page(s), "Сохранить"); assertEquals("letter", Look.of(app).app("com.b"));
+        press(page(s), "com.b"); press(sheet(), "Значок"); press(sheet(), "Как у всех"); assertEquals("mono", look().app("com.b"));
+        for (String m : new String[]{"mono", "soft", "color"}) { Actions.prefs(app).edit().putString("apps", m).commit(); assertEquals(2, grid(openMenu(null)).getChildCount()); }
+    }
+    @Test public void solidExtrasAreAppliedAndKept() {
+        Actions.prefs(app).edit().putString("style", "solid").putInt("tintShare", 40).putInt("noise", 50).putInt("opacity", 60).putInt("blur", 70).putInt("tileBlur", 30).commit(); Look k = Look.of(app); assertEquals(.24f, k.tint(true), .001);
+        MenuActivity m = openMenu("play"); settle(); assertEquals(1, m.panel.getAlpha(), .01); assertEquals(.6f, ((View) grid(m).getParent().getParent()).getAlpha(), .01); assertNotNull(m.panel.grain.getBackground()); assertTrue(find(page(design()), "Свой цвет") != null);
+        List<String> t = texts(page(design())); for (String n : new String[]{"Плотность цвета", "Размытие фона", "Размытие под кнопками", "Зерно", "Непрозрачность всей панели"}) assertTrue(n, t.contains(n));
+    }
+
+    // --- the window over other apps
+    Menu overlay(String items) { ShadowSettings.setCanDrawOverlays(true); Actions.prefs(app).edit().putString("menu", items).commit(); Actions.run(app, "menu"); moment(); return Menu.live; }
+    /** Less than the time after which a window without focus gives way to the spare screen: there is no focus in these tests. */
+    static void moment() { ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS); }
+    @Test public void menuIsAWindowAndNotAScreen() {
+        Menu m = overlay("app:com.b,home"); assertNotNull(m); assertNull("no activity, so no card in Recents", started()); assertTrue(m.root.isAttachedToWindow());
+        m.panel.grid.getChildAt(0).performClick(); settle(); assertNull(Menu.live); assertFalse(m.root.isAttachedToWindow()); assertEquals("com.b", started().getComponent().getPackageName());
+    }
+    @Test public void homeAndRecentsCloseTheMenu() {
+        for (String why : new String[]{"fs_gesture", "recentapps", "homekey"}) {
+            Menu m = overlay("home"); assertNotNull(why, m); app.sendBroadcast(new Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS).putExtra("reason", why)); ShadowLooper.idleMainLooper(); assertNull(why, Menu.live); assertFalse(m.root.isAttachedToWindow()); assertNull(started()); settle();
+        }
+    }
+    @Test public void theWindowIsClosedByTheSecondDoubleTap() {
+        Actions.prefs(app).edit().putString("double", "menu").commit(); Menu m = overlay("home"); tap(gesture("NavDoubleClick")); moment(); assertNull(Menu.live); tap(gesture("NavDoubleClick")); assertNotNull(Menu.live); assertNotSame(m, Menu.live);
+    }
+    @Test public void aHiddenWindowGivesWayToTheScreen() { overlay("home"); settle(); assertNull(Menu.live); assertEquals(MenuActivity.class.getName(), started().getComponent().getClassName()); }
+    @Test public void withoutThePermissionTheMenuIsAScreen() { ShadowSettings.setCanDrawOverlays(false); Actions.run(app, "menu"); assertEquals(MenuActivity.class.getName(), started().getComponent().getClassName()); }
+    @Test public void onlyOurOwnSystemNoteIsHidden() {
+        String t = "com.android.server.wm.AlertWindowNotification - "; assertTrue(Notes.ours("android", t + "com.miui.voiceassist", "com.miui.voiceassist")); assertFalse(Notes.ours("android", t + "com.other", "com.miui.voiceassist")); assertFalse(Notes.ours("android", null, "com.miui.voiceassist")); assertFalse(Notes.ours("com.x", t + "com.miui.voiceassist", "com.miui.voiceassist"));
+    }
+
+    // --- draft
+    @Test public void nothingChangesUntilSaved() {
+        Actions.prefs(app).edit().putString("menu", "play,volume").commit(); SettingsActivity s = settings(); press(page(s), "Меню"); assertFalse(Draft.dirty(app)); assertFalse(find(page(s), "Сохранить").isEnabled());
+        press(page(s), "Пауза"); press(sheet(), "Убрать"); assertEquals(Arrays.asList("play", "volume"), Actions.menu(app)); assertTrue(find(page(s), "Сохранить").isEnabled());
+        Activity d = Robolectric.buildActivity(DesignActivity.class).setup().get(); press(page(d), "Матовое стекло"); assertEquals("hyper", Look.of(app).style); assertEquals("frost", look().style);
+        press(page(d), "Сохранить"); assertEquals("frost", Look.of(app).style); assertEquals(Arrays.asList("volume"), Actions.menu(app)); assertFalse(Draft.dirty(app));
+    }
+    @Test public void leavingWithoutSavingAsks() {
+        SettingsActivity s = settings(); press(page(s), "Пауза"); press(sheet(), "Убрать"); Draft.ask(s, new Ui(s), s::finish); press(sheet(), "Не сохранять"); assertTrue(s.isFinishing()); assertFalse(Draft.dirty(app)); assertTrue(menu().contains("play"));
+        s = settings(); press(page(s), "Пауза"); press(sheet(), "Убрать"); Draft.ask(s, new Ui(s), s::finish); press(sheet(), "Сохранить"); assertFalse(Actions.menu(app).contains("play"));
+    }
+    @Test public void trialShowsTheDraftAndRunsNothing() {
+        Actions.prefs(app).edit().putString("menu", "app:com.b").commit(); Draft.drop(app); Actions.saveMenu(Draft.of(app), Arrays.asList("home", "volume"));
+        MenuActivity m = Robolectric.buildActivity(MenuActivity.class, new Intent().putExtra("trial", DesignActivity.class.getName())).setup().get(); assertEquals(2, grid(m).getChildCount());
+        grid(m).getChildAt(0).performClick(); settle(); assertTrue(m.isFinishing()); assertEquals(DesignActivity.class.getName(), started().getComponent().getClassName()); assertNull(started());
+        assertEquals(1, grid(openMenu(null)).getChildCount());
+    }
+
+    // --- coming and going
+    @Test public void everyAnimationEndsInPlace() {
+        for (String kind : Motion.KINDS.keySet()) for (int speed : new int[]{50, 300}) {
+            Actions.prefs(app).edit().putString("motion", kind).putInt("speed", speed).commit(); MenuActivity m = openMenu("play,home,volume"); settle();
+            assertEquals(kind, 0, m.panel.getTranslationY(), .5); assertEquals(1, m.panel.getAlpha(), .01); assertEquals(1, m.panel.getScaleX(), .01); assertEquals(1, m.panel.getScaleY(), .01);
+            for (int i = 0; i < 3; i++) { assertEquals(1, grid(m).getChildAt(i).getAlpha(), .01); assertEquals(0, grid(m).getChildAt(i).getTranslationY(), .5); }
+            ((View) m.panel.getParent()).performClick(); settle(); assertTrue(kind, m.isFinishing());
+        }
+    }
+    @Test public void secondDoubleTapCloses() {
+        Actions.prefs(app).edit().putString("double", "menu").commit(); MenuActivity m = openMenu("play"); tap(gesture("NavDoubleClick")); settle();
+        assertTrue(m.isFinishing()); assertNull(started()); assertFalse(Menu.hideOpen());
+    }
+    void finger(View v, float dx, float dy, int steps, long ms) {
+        long t = android.os.SystemClock.uptimeMillis(); for (int i = 0; i <= steps + 1; i++) { float k = Math.min(1f, i / (float) steps);
+            MotionEvent e = MotionEvent.obtain(t, t + ms * Math.min(i, steps) / steps, i == 0 ? MotionEvent.ACTION_DOWN : i > steps ? MotionEvent.ACTION_UP : MotionEvent.ACTION_MOVE, 200 + dx * k, 60 + dy * k, 0); v.dispatchTouchEvent(e); e.recycle(); }
+    }
+    @Test @Config(sdk = 35, qualifiers = "w411dp-h914dp-420dpi") public void pullingDownClosesAndAShortPullDoesNot() {
+        MenuActivity m = openMenu("play,home,volume,camera"); settle(); Panel p = m.panel; assertTrue(p.getHeight() > 100);
+        finger(p, 0, p.getHeight() * .2f, 10, 900); settle(); assertFalse(m.isFinishing()); assertEquals(0, p.getTranslationY(), .5);
+        finger(p, 300, 20, 10, 300); settle(); assertFalse("sideways", m.isFinishing()); assertNull("no tile was pressed", started());
+        finger(p, 0, p.getHeight() * .6f, 10, 900); settle(); assertTrue(m.isFinishing()); assertNull(started());
+    }
+
+    // --- design
+    @Test public void designIsSavedAndReset() {
+        Activity d = design();
+        press(page(d), "Матовое стекло"); assertEquals("frost", look().style); assertEquals(100, look().transparency);
+        press(page(d), "капля"); press(page(d), "В тёмной теме"); press(page(d), "оранжевый");
+        Look k = look(); assertEquals("drop", k.shape); assertEquals("orange", k.toneDark); assertEquals("plain", k.toneLight);
+        press(page(d), "Тема меню"); press(sheet(), "Тёмная"); assertTrue(look().dark(app));
+        press(page(d), "Сбросить оформление"); press(sheet(), "Сбросить"); assertEquals("hyper", look().style); assertEquals("auto", look().theme);
+    }
+    void user(View v, String name, int to) { SeekBar b = bar(v, name); assertNotNull(name, b); b.setProgress(to); slide(b, to); ShadowLooper.idleMainLooper(); }
+    /** Every slider of every style writes its value and changes what is drawn. */
+    @Test public void everySliderOfEveryStyleWorks() {
+        for (String st : Look.STYLES.keySet()) {
+            Actions.prefs(app).edit().clear().putString("lang", "ru").putString("style", st).putInt("tintShare", 100).commit(); Activity d = design(); View p = page(d);
+            if (st.equals("solid")) {
+                user(p, "Размытие фона", 14); assertEquals(70, look().blur); assertEquals("blur is made visible", 70, look().tintShare); assertEquals(14, bar(p, "Плотность цвета").getProgress());
+                user(p, "Плотность цвета", 20); assertEquals(100, look().tintShare); user(p, "Размытие под кнопками", 8); assertEquals(40, look().tileBlur); assertEquals(70, look().tintShare);
+                user(p, "Непрозрачность всей панели", 16); user(p, "Плотность цвета", 20); user(p, "Размытие фона", 10); assertEquals("80% of the whole", 70, look().tintShare);
+                user(p, "Зерно", 6); assertEquals(30, look().noise); user(p, "Непрозрачность всей панели", 10); assertEquals(50, look().opacity); assertNull(bar(p, "Прозрачность"));
+                press(p, "без подложки"); assertNull(bar(p, "Размытие под кнопками"));
+            } else { user(p, "Прозрачность", 6); assertEquals(30, look().transparency); assertNull(bar(p, "Плотность цвета")); }
+            user(p, "Скругление углов", 5); assertEquals(10, look().radius); user(p, "Высота от низа", 33); assertEquals(33, look().height); user(p, "Скорость", 20); assertEquals(200, look().speed);
+        }
+    }
+    @Test public void theOldAndroidStyleBecomesCustom() { Actions.prefs(app).edit().putString("style", "android").commit(); assertEquals("solid", Look.of(app).style); assertFalse(Look.STYLES.containsKey("android")); openMenu("play"); }
+    @Test public void theBentEdgeFitsTheCorner() {
+        for (float corner : new float[]{0, 26, 60, 115}) { float[] g = new float[42]; g[19] = 90; g[21] = 80; g[22] = 500; Glass.bend(g, corner); assertTrue(g[19] <= Math.max(20, corner)); assertTrue(g[19] <= 90); assertEquals(80 / 90f, g[21] / g[19], .001); }
+    }
+    @Test public void pressingTheSameStyleKeepsItsSettings() {
+        Actions.prefs(app).edit().putString("style", "frost").putInt("transparency", 100).putInt("radius", 18).commit(); Activity d = design(); press(page(d), "Матовое стекло"); assertEquals(100, look().transparency); assertEquals(18, look().radius); assertFalse(Draft.dirty(app));
+        press(page(d), "Мягкое стекло"); assertEquals("hyper", look().style); assertTrue(Draft.dirty(app));
+    }
+    @Test public void brokenDesignSettingsFallBack() {
+        Actions.prefs(app).edit().putString("style", "neon").putString("shape", "").putString("toneDark", "x").putInt("radius", 999).putInt("height", -5).commit();
+        Look k = Look.of(app); assertEquals("hyper", k.style); assertEquals("circle", k.shape); assertEquals("plain", k.toneDark); assertEquals(44, k.radius); assertEquals(0, k.height); openMenu("play");
+    }
+    @Test @Config(sdk = 35, qualifiers = "w411dp-h914dp-420dpi") public void panelIsAsTallAsItsTiles() {
+        float d = app.getResources().getDisplayMetrics().density;
+        int one = openMenu("play,home").panel.getLayoutParams().height, two = openMenu("play,home,volume,camera,net,bt").panel.getLayoutParams().height;
+        assertTrue(one / d + "dp", one > 80 * d && one < 140 * d); assertTrue(two / d + "dp", two > one + 60 * d && two < 260 * d);
+        int all = openMenu(String.join(",", Actions.ALL.keySet()) + ",app:com.a,app:com.b").panel.getLayoutParams().height; assertTrue(all <= 914 * .8 * d + 1);
+        Actions.prefs(app).edit().putInt("height", 60).commit(); FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) openMenu(null).panel.getLayoutParams(); assertTrue(p.bottomMargin + p.height < 914 * d);
+    }
+    @Test public void solidColourIsChosenAndTyped() {
+        Activity d = design(); press(page(d), "Свой стиль"); assertNull(find(page(d), "Прозрачность"));
+        press(page(d), "#FFF1D0"); assertEquals(0xFFFFF1D0, look().solidLight); press(page(d), "В тёмной теме"); press(page(d), "Свой цвет");
+        field(sheet()).setText("#12zz"); field(sheet()).setText("#336699"); press(sheet(), "Готово"); assertEquals(0xFF336699, look().solidDark); assertEquals(0xFFFFF1D0, look().solidLight);
+        assertEquals(Integer.valueOf(0xFFABCDEF), ColorSheet.parse(" abcdef ")); assertNull(ColorSheet.parse("#12345")); assertNull(ColorSheet.parse(""));
+    }
+    @Test public void anySolidColourStaysReadable() {
+        Look k = look(); k.setStyle("solid"); Random r = new Random(3);
+        for (int i = 0; i < 3000; i++) { k.solidLight = k.solidDark = 0xFF000000 | r.nextInt(1 << 24); boolean dark = i % 2 == 0; k.toneLight = k.toneDark = new ArrayList<>(Look.TONES.keySet()).get(i % 6);
+            assertTrue(Integer.toHexString(k.solidLight), contrast(k.text(dark), k.solidLight) >= 4.5); assertTrue(Integer.toHexString(k.solidLight), contrast(k.accent(app, dark), k.tile(app, dark)) >= 3); }
+    }
+    @Test public void everyIconSetIsComplete() {
+        for (String[] set : Icons.SETS) for (String id : Actions.ALL.keySet()) { assertNotNull(app.getDrawable(Icons.of(set[0], id))); if (!set[0].equals("line")) assertNotEquals(id, Actions.ALL.get(id).icon, Icons.of(set[0], id)); }
+        Activity d = design(); press(page(d), "Двухцветные"); assertEquals("duo", look().icons); openMenu(String.join(",", Actions.ALL.keySet()));
+    }
+    @Test public void designIsOpenedFromOnePlace() { int n = 0; for (String t : texts(page(settings()))) if (t.equals("Оформление меню")) n++; assertEquals(1, n); }
+    static double lum(int c) { double r = 0; double[] w = {.2126, .7152, .0722}; int[] v = {c >> 16 & 255, c >> 8 & 255, c & 255};
+        for (int i = 0; i < 3; i++) { double x = v[i] / 255.0; r += w[i] * (x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); } return r; }
+    static double contrast(int a, int b) { double x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+    @Test public void labelsStayReadableWithoutSystemGlass() {
+        Look k = look();
+        for (String st : Look.STYLES.keySet()) for (boolean dark : new boolean[]{false, true}) for (int bg : new int[]{0xFFFFFFFF, 0xFF000000}) {
+            k.setStyle(st); k.transparency = 100; int seen = Look.mix(k.base(app, dark), bg, k.tint(dark));
+            assertTrue(st + dark + " " + contrast(k.text(dark), seen), contrast(k.text(dark), seen) >= 4.5);
+        }
+    }
+    /** Everything that can be pressed is at least 48dp and no text is smaller than 12sp. */
+    void audit(View v, float density, String where) {
+        if (v.getVisibility() != View.VISIBLE) return;
+        if (v.hasOnClickListeners() && v.getWidth() > 0) assertTrue(where + " " + texts(v) + v.getContentDescription() + " " + v.getWidth() + "x" + v.getHeight(), v.getHeight() >= 47.5 * density && v.getWidth() >= 47.5 * density);
+        if (v instanceof TextView) assertTrue(where + " " + texts(v), ((TextView) v).getTextSize() >= 11.9 * v.getResources().getDisplayMetrics().scaledDensity);
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) audit(((ViewGroup) v).getChildAt(i), density, where);
+    }
+    @Test @Config(sdk = 35, qualifiers = "w411dp-h914dp-420dpi") public void sizesFollowTheGuidelines() {
+        float d = app.getResources().getDisplayMetrics().density; Actions.prefs(app).edit().putString("double", "menu").commit();
+        SettingsActivity s = settings(); audit(page(s), d, "settings"); audit(page(design()), d, "design");
+        audit(page(Robolectric.buildActivity(AboutActivity.class).setup().get()), d, "about"); audit(page(openMenu(null)), d, "menu"); special(AppOpsManager.MODE_ALLOWED); music(true); blocks(true); audit(page(openMenu(null)), d, "menu with blocks"); audit(page(settings()), d, "settings with blocks"); special(AppOpsManager.MODE_IGNORED); audit(page(openMenu(null)), d, "no permission"); blocks(false);
+        press(page(s), "Пауза"); audit(sheet(), d, "tile"); press(sheet(), "Закрыть"); press(page(s), "Язык"); audit(sheet(), d, "language"); press(sheet(), "Закрыть");
+        press(page(s), "Добавить"); audit(sheet(), d, "picker");
+    }
+
+    void special(int mode) {
+        ShadowAppOpsManager o = shadowOf(app.getSystemService(AppOpsManager.class));
+        for (String op : new String[]{AppOpsManager.OPSTR_WRITE_SETTINGS, AppOpsManager.OPSTR_GET_USAGE_STATS})
+            o.setMode(op, android.os.Process.myUid(), app.getPackageName(), mode);
+    }
+    /** Every action, tapped in the menu in random order, with and without the special permissions. */
+    @Test public void everyMenuItemSurvivesRandomUse() {
+        List<String> ids = new ArrayList<>(Actions.ALL.keySet()); ids.remove("menu"); ids.add("app:com.a");
+        Random rnd = new Random(7);
+        for (int round = 0; round < 20; round++) {
+            boolean granted = round % 2 == 0;
+            special(granted ? AppOpsManager.MODE_ALLOWED : AppOpsManager.MODE_IGNORED);
+            shadowOf(app.getSystemService(NotificationManager.class)).setNotificationPolicyAccessGranted(granted);
+            Collections.shuffle(ids, rnd);
+            GridLayout g = grid(openMenu(String.join(",", ids)));
+            assertEquals(ids.size(), g.getChildCount());
+            for (int i = 0; i < ids.size(); i++) {
+                ShadowToast.reset(); g.getChildAt(i).performClick(); settle();
+                String t = ShadowToast.getTextOfLatestToast();
+                assertFalse(ids.get(i) + " " + granted + ": " + t, t != null && t.startsWith("Не получилось"));
+            }
+        }
+    }
+}
