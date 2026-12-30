@@ -1,101 +1,101 @@
 # Subter
 
-A panel of quick actions for Xiaomi HyperOS. Double tap the navigation pill, the thin line at the very bottom of the screen, and the panel slides up over whatever app you are in. *Subter* is Latin for “underneath”.
+A quick actions panel for Xiaomi HyperOS. Double-tap the navigation pill at the bottom of the screen and the panel slides up over any app.
 
-No accessibility service, no internet permission, no third-party libraries. 220 KB, English and Russian.
+- No accessibility service
+- No internet permission
+- No dependencies, 220 KB
+- English and Russian
 
-![Double tap the bar at the bottom of the screen, the panel slides up over the app](screenshots/how.png)
+![Double-tap the pill, the panel slides up over the app](screenshots/how.png)
 
-![Four styles in the light theme: Soft glass, Liquid glass, Frosted glass, Custom](screenshots/styles.png)
+![Four styles, light theme](screenshots/styles.png)
 
-![The same four styles in the dark theme](screenshots/styles_dark.png)
+![Four styles, dark theme](screenshots/styles_dark.png)
 
-The phones are drawn; the panels and the settings in them are real screenshots.
+## Compatibility
 
-## Which phones
-
-| System | State |
+| HyperOS | Status |
 |---|---|
-| HyperOS 4 | Works. Written and tested on a Xiaomi 14 Ultra, Android 17, EEA firmware. |
-| HyperOS 2 | Beta, not tried on a phone yet. See [Older HyperOS](#older-hyperos-beta). |
-| HyperOS 1 | Beta, not tried on a phone yet. See [Older HyperOS](#older-hyperos-beta). |
-| HyperOS 3, other phones | Nobody has checked. |
+| 4 | Works. Tested on a Xiaomi 14 Ultra (Android 17, EEA). |
+| 1 and 2 | [Beta](#older-hyperos-beta), not tested on a real device yet. |
+| 3 | Not tested. |
 
-Subter takes the place of Xiaomi's voice assistant: HyperOS sends the double tap only to the package `com.miui.voiceassist`, so Subter is installed under that name. It is not a Xiaomi app and is not connected with Xiaomi. If Xiaomi's assistant is on your phone, Subter will not install over it.
+Subter installs as `com.miui.voiceassist`, because HyperOS only sends the double tap to that package. It is not a Xiaomi app. If Xiaomi's voice assistant is already on your phone, Subter can't be installed.
 
-## What it does
+## Features
 
-- **Double tap on the pill** opens the panel, or runs any single action or app you choose instead.
-- **Tiles:** home, previous app, app info, notification shade, quick settings, latest notification, clear notifications, play and pause, next and previous track, volume, ringer mode, Do Not Disturb, auto-rotate, auto brightness, screen lock, Wi-Fi and mobile data, Bluetooth, camera, timers, keyboard picker, voice assistant, and any installed app.
-- **Hold a tile** to open the system settings of the same thing.
-- **Next to the tiles:** the current track with pause and skip, a volume slider, a brightness slider with auto brightness, dark theme and reading mode.
-- **Close it** by pulling it down, tapping outside, going back, or double tapping the pill again. It also closes when you go home or to Recents, and never gets a card there.
+- Double-tap the pill to open the panel, or to launch a single action or app directly.
+- Tiles: home, previous app, app info, notification shade, quick settings, media controls, volume, ringer mode, Do Not Disturb, auto-rotate, auto-brightness, screen lock, Wi-Fi, Bluetooth, camera, timers, keyboard picker, voice assistant, and any installed app.
+- Long-press a tile to open its system settings.
+- Optional extras: now playing, volume and brightness sliders, dark theme and reading mode buttons.
+- Close the panel by swiping it down, tapping outside, pressing back, or double-tapping the pill again.
 
-## How it looks
+## Customization
 
-- **Four styles:** Soft, Liquid and Frosted glass, and Custom with its own colour, blur, grain and opacity.
-- **App icons in one colour,** so that they match the other tiles. Muted and full-colour icons are there too, for all apps or for one.
-- Four icon sets, tile shape, corner radius, colours for the light and the dark theme, six ways to appear and their speed.
-- Changes wait until you press Save; “Show menu” tries them out first.
+- Four styles: Soft glass, Liquid glass, Frosted glass, and Custom with your own color, blur, grain and opacity.
+- App icons can be monochrome to match the tiles, muted, or full color.
+- Icon sets, tile shape, corner radius, accent colors, panel height, animations.
 
-You choose how high the panel stands:
+![The panel at three heights](screenshots/height.png)
 
-![The panel at three heights: at the bottom, in the middle, higher up](screenshots/height.png)
-
-![The settings: tiles, glass, colours and motion, permissions](screenshots/app.png)
+![Settings: tiles, style, colors, permissions](screenshots/app.png)
 
 ## Install
 
-1. Download the APK from the [latest release](https://github.com/Roman-breaks-everything/Subter/releases/latest) and install it. Android 14 or newer.
-2. On the app's page in Settings, allow **Display over other apps** and, under **Other permissions**, opening windows while running in the background.
-3. Double tap the pill. If nothing happens, `adb shell settings get secure NavDoubleClick` should answer `VoiceAssistant`.
+1. Download the APK from the [latest release](https://github.com/Roman-breaks-everything/Subter/releases/latest). Requires Android 14 or newer.
+2. In the app's system settings, allow **Display over other apps** and, under **Other permissions**, opening windows while running in the background.
+3. Double-tap the pill.
+
+If nothing happens, run `adb shell settings get secure NavDoubleClick`. It should return `VoiceAssistant`.
 
 ## Older HyperOS (beta)
 
-Take [3.10 beta 1](https://github.com/Roman-breaks-everything/Subter/releases/tag/v3.10-beta1) instead of the latest release. It is built from what the launchers of HyperOS 1 and 2 do in their code and **has not been tried on those systems yet**. On HyperOS 4 it works as 3.9 does. The code is in the branch [`old-hyperos`](https://github.com/Roman-breaks-everything/Subter/tree/old-hyperos).
+Use [3.10 beta 1](https://github.com/Roman-breaks-everything/Subter/releases/tag/v3.10-beta1). It is based on the launcher code of HyperOS 1 and 2 and **hasn't been tested on those versions yet**. The source is in the [`old-hyperos`](https://github.com/Roman-breaks-everything/Subter/tree/old-hyperos) branch.
 
 ### HyperOS 1
 
-The launcher has no double tap on the pill, so Subter catches it itself.
+The launcher has no double-tap gesture, so Subter adds an invisible tap zone under the pill.
 
-![Double tap the pill over an invisible zone, the panel slides up, the zone can be resized](screenshots/zone.png)
+![Double-tap the pill, the panel slides up, the zone can be resized](screenshots/zone.png)
 
 1. Install the beta and allow **Display over other apps**.
-2. Open Subter → Action → **Double tap on HyperOS 1–3** and switch it on. Allow autostart and choose “No restrictions” for the battery on the same screen, or HyperOS will stop it.
-3. Double tap the pill. While that screen is open, the zone is painted blue, so you can try it right there.
+2. In Subter, go to Action → **Double tap on HyperOS 1–3** and turn it on. On the same screen, enable autostart and set the battery saver to “No restrictions”, so HyperOS doesn't kill it.
+3. Double-tap the pill. While that screen is open, the zone is highlighted in blue, so you can test it right there.
 
-Good to know:
+Notes:
 
-- If the pill is hidden in the settings of HyperOS, the zone is a little higher, and its upper part takes touches from apps. Make it lower if that gets in the way.
-- In landscape the zone is taken away.
-- Soft and Liquid glass need HyperOS 4. Here the panel is frosted.
-- While the zone is on, Android may refuse taps in a few of its own dialogs, such as switching on an accessibility service. Switch the zone off for that moment.
-- A separate icon that opens the panel at once can be switched on, for example for the Quick ball.
-- If the panel does not open, press **Copy the report** on the same screen and attach the text to an [issue](https://github.com/Roman-breaks-everything/Subter/issues). It holds the phone model, the system version, the zone settings and the last touches in the zone.
+- System swipes for Home and Recents keep working.
+- If the pill is hidden in HyperOS settings, the zone is taller and its top part blocks touches to the app underneath. Make it smaller if it gets in the way.
+- The zone is off in landscape.
+- Soft and Liquid glass require HyperOS 4. The panel uses Frosted glass instead.
+- While the zone is on, Android may ignore taps in some system dialogs, such as enabling an accessibility service. Turn the zone off for a moment.
+- You can add a separate icon that opens the panel directly, for example for Quick ball.
+- Not working? Tap **Copy the report** on that screen and paste it into an [issue](https://github.com/Roman-breaks-everything/Subter/issues).
 
 ### HyperOS 2
 
-The launcher has its own double tap on the pill, and Subter registers as its target. Choose Subter for the double tap in Settings → Home screen → System navigation. If there is no such setting, run once `adb shell settings put secure NavDoubleClick VoiceAssistant`. The zone is not needed.
+The launcher has its own double-tap gesture, and Subter registers as its target. Select Subter for the double tap in Settings → Home screen → System navigation. If the option isn't there, run `adb shell settings put secure NavDoubleClick VoiceAssistant`. The tap zone isn't needed.
 
 ## Permissions
 
-Subter asks for each one when you pick something that needs it; the rest works without them.
+Each permission is requested only when you add something that needs it.
 
-| Permission | What for |
+| Permission | Used for |
 |---|---|
-| Display over other apps | the panel itself |
-| Modify system settings | brightness, auto brightness, auto-rotate |
-| Notification access | the current track, latest notification, clearing notifications |
+| Display over other apps | the panel |
+| Modify system settings | brightness, auto-brightness, auto-rotate |
+| Notification access | now playing, latest notification, clearing notifications |
 | Do Not Disturb access | Do Not Disturb, ringer mode, dark theme |
 | Usage access | previous app, app info |
 | Device admin | screen lock |
 
-## Known limits
+## Known limitations
 
-- **Glass:** HyperOS draws it itself through hidden system methods. If an update of the system breaks them, the panel falls back to a plain dense colour.
-- **Dark theme:** the button can only darken. While the dark theme is on by the HyperOS schedule, apps may not turn it off, so the button opens the system screen instead.
-- **Reading mode:** HyperOS does not let apps switch it; the button opens its screen.
-- **Protected screens** (banks, some system settings) hide windows of other apps. There the panel opens as an ordinary screen, a little later. This was checked in system settings, not in banking apps.
+- The glass effects use hidden HyperOS APIs. If a system update breaks them, the panel falls back to a solid color.
+- While dark mode is on by the HyperOS schedule, apps can't turn it off, so the dark theme button opens the system setting instead.
+- Apps can't toggle reading mode, so that button opens the system setting too.
+- Banking apps and some system screens hide overlays. There the panel opens as a regular screen, slightly slower. Not tested with banking apps.
 
 ## Build
 
@@ -103,12 +103,12 @@ Subter asks for each one when you pick something that needs it; the rest works w
 ANDROID_HOME=… JAVA_HOME=… KEY_PASS=… sh build.sh
 ```
 
-`build.sh` makes the APK without Gradle: Android platform 36, build-tools 37.0.0, JDK 17 or newer. It creates a signing key on the first run. Gradle is used only for the tests: `./gradlew testDebugUnitTest`.
+No Gradle needed: Android platform 36, build-tools 37.0.0, JDK 17 or newer. A signing key is generated on the first run. To run the tests: `./gradlew testDebugUnitTest`.
 
-## Icons
+## Credits
 
-[Tabler Icons](https://tabler.io/icons) and [Phosphor Icons](https://phosphoricons.com) under the MIT licence, [Material Symbols](https://fonts.google.com/icons) under Apache 2.0. The licence texts are in [`res/raw`](res/raw) and in the app under Settings → About.
+Icons: [Tabler Icons](https://tabler.io/icons) and [Phosphor Icons](https://phosphoricons.com) (MIT), [Material Symbols](https://fonts.google.com/icons) (Apache 2.0). License texts are in [`res/raw`](res/raw).
 
 ## License
 
-[MIT](LICENSE). The icons keep their own licences, see above.
+[MIT](LICENSE)
