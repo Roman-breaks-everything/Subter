@@ -86,6 +86,7 @@ final class Panel extends FrameLayout {
         super.onAttachedToWindow();
         if (look.solid() && look.blur == 0 && look.tileBlur == 0) return;
         glass = Glass.apply(this, pane, look, dark, behindWindow);
+        if (!glass && behindWindow && Glass.window(this, look, getResources().getDisplayMetrics().density * look.radius)) { if (!look.solid()) tint(look.tint(dark)); return; } // the blur of Android itself
         if (glass) { if (!look.solid()) tint(look.glassTint(dark)); plates(this); }
         else if (look.solid()) return;
         else if (behindWindow) tint(Math.max(.92f, look.tint(dark))); // nothing blurs the app behind, so labels need a denser colour

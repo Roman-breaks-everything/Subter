@@ -78,6 +78,8 @@ final class Look {
     }
     private String own() { StringBuilder s = new StringBuilder(); for (Map.Entry<String, String> e : own.entrySet()) s.append(e.getKey()).append('=').append(e.getValue()).append(';'); return s.toString(); }
     String app(String pkg) { return own.getOrDefault(pkg, apps); }
+    /** The bent glass exists only since HyperOS 4. Before it these two styles are drawn as frosted glass; the choice of the user stays saved. */
+    Look fit() { if (glass() && !Glass.supported()) style = "frost"; return this; }
     /** The colour hides whatever is behind it, so blur cannot be seen. */
     boolean covered() { return tintShare * opacity > 7500; }
     /** Materials whose edges catch light. */

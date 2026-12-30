@@ -16,7 +16,7 @@ public class VoiceService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        logCall(intent);
+        logCall(intent); com.pilltap.Gate.called(intent);
         // The launcher may use startForegroundService(), which requires this call.
         try {
             getSystemService(NotificationManager.class).createNotificationChannel(

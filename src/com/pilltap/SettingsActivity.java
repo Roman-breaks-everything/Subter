@@ -31,7 +31,7 @@ public class SettingsActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("page", pager.page()); }
     /** Permissions are granted on other screens, so everything is read again on return. */
-    @Override protected void onResume() { super.onResume(); draw(); }
+    @Override protected void onResume() { super.onResume(); Strip.sync(this); draw(); }
 
     private void mark(int page) {
         if (save != null) save.setVisibility(page == 1 ? View.VISIBLE : View.GONE);
@@ -60,6 +60,8 @@ public class SettingsActivity extends Activity {
         LinearLayout c = ui.card(l, ui.t("Двойной тап по полоске", "Double tap on the pill"));
         c.addView(ui.line(pic, Actions.title(this, now), pic == null ? ui.t("Приложение удалено, выбери другое", "The app is gone, choose another") : Actions.about(this, now),
                 ui.action(ui.t("Сменить", "Change")), () -> Picker.show(this, false, ids -> { setDouble(ids.get(0)); ask(ids.get(0)); })));
+        ui.card(l, null).addView(ui.link(R.drawable.ic_device_mobile_vibration, ui.t("Двойной тап на HyperOS 1–3", "Double tap on HyperOS 1–3"),
+                Strip.on(this) ? ui.t("Включён, зона тапа ", "On, tap zone ") + Strip.width(this) + "×" + Strip.height(this) : Strip.unneeded(this) ? ui.t("Здесь не нужен", "Not needed here") : ui.t("Включи, если двойной тап не открывает панель", "Turn on if the double tap does not open the panel"), () -> startActivity(new Intent(this, ZoneActivity.class))));
         if (!now.equals("menu")) return;
         List<String> names = new ArrayList<>(); for (String id : Actions.menu(this)) names.add(Actions.title(this, id));
         ui.card(l, null).addView(ui.link(R.drawable.ic_layout_grid, ui.t("Плитки меню", "Menu tiles"),

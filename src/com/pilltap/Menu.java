@@ -22,7 +22,7 @@ final class Menu implements Blocks.Host {
     /** @param trial class name of the settings screen that shows unsaved settings, or null */
     Menu(Context c, String trial, boolean appear, Shell shell) {
         this.c = c; this.shell = shell; this.trial = trial; SharedPreferences p = trial == null ? Actions.prefs(c) : Draft.of(c);
-        look = Look.of(p); boolean dark = look.dark(c); ui = new Ui(c); List<String> ids = Actions.menu(p); Context app = c.getApplicationContext();
+        look = Look.of(p).fit(); boolean dark = look.dark(c); ui = new Ui(c); List<String> ids = Actions.menu(p); Context app = c.getApplicationContext();
         blocks = new Blocks(ui, look, dark, this, p);
         panel = new Panel(c, look, dark, ids, true, id -> leave(() -> { if (trial == null) Actions.run(app, id); }), id -> leave(() -> { if (trial == null) Actions.settings(app, id); }), blocks);
         root = new FrameLayout(c) {

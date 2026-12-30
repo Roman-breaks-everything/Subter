@@ -18,6 +18,17 @@ The phones are drawn; the panels and the settings in them are real screenshots.
 - **It takes the place of Xiaomi's voice assistant.** HyperOS sends the double tap on the pill only to the package `com.miui.voiceassist`, so Subter is installed under that name. It is not a Xiaomi app and is not connected with Xiaomi. If Xiaomi's assistant is on your phone, Subter will not install over it.
 - The glass is drawn by HyperOS itself through hidden system methods. An update of the system may break it; then the panel falls back to a plain dense colour.
 
+## HyperOS 1 to 3 (beta)
+
+This branch, `old-hyperos`, is for phones whose launcher has no double tap on the pill. **It has not been tried on such a phone yet**: it is built from what the launcher of HyperOS 1.0.14 does in its code.
+
+1. Allow **Display over other apps**, then open Action → **Double tap on HyperOS 1–3** and switch it on. Allow autostart and choose “No restrictions” for the battery there too, or HyperOS will stop it.
+2. Subter keeps an invisible zone under the pill. The launcher's own window lies above it, so swipes for Home and Recents stay with the system; it passes short taps down, and Subter counts them. In landscape the zone is taken away.
+3. Width, height and distance from the edge can be changed; the zone is painted while its settings are open. With the pill hidden in HyperOS the zone is higher by default, and its upper part takes touches from apps.
+4. There can be a separate icon that opens the panel at once, for example for the Quick ball.
+5. Soft and Liquid glass need HyperOS 4. Here the panel is frosted, with the blur of HyperOS 3 or of Android itself.
+6. If something fails, **Copy the report** on the same screen and attach it to an issue. It holds the phone model, system version, zone settings and the last touches in the zone.
+
 ## What it does
 
 - **Double tap on the pill** opens the panel, or runs any single action or app you choose instead.

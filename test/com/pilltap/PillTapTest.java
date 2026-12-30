@@ -527,4 +527,31 @@ public class PillTapTest {
             }
         }
     }
+
+    // --- the double tap on HyperOS 1 to 3
+    @Test public void twoTapsInARowAreADouble() {
+        Strip.Taps t = new Strip.Taps(); assertFalse(t.tap(1000, false)); assertTrue(t.tap(1200, false)); assertFalse("the third starts anew", t.tap(1300, false));
+    }
+    @Test public void slowOrBrokenTapsAreNot() {
+        Strip.Taps t = new Strip.Taps(); assertFalse(t.tap(1000, false)); assertFalse(t.tap(1000 + Strip.Taps.GAP + 1, false)); t.other(); assertFalse(t.tap(1600, false));
+    }
+    /** With the pill hidden the launcher swallows the first tap in its zone. */
+    @Test public void theOnlyTapThatComesThroughIsTheSecond() { assertTrue(new Strip.Taps().tap(1000, true)); }
+    @Test public void stripKeepsInsideTheLaunchersWindowUnlessThePillIsHidden() {
+        assertFalse(Strip.on(app)); assertEquals(25, Strip.height(app)); assertFalse(Strip.overApps(app));
+        Settings.Global.putInt(app.getContentResolver(), "hide_gesture_line", 1); assertEquals(36, Strip.height(app)); assertTrue(Strip.overApps(app));
+        Strip.height(app, 20); Strip.lift(app, 10); assertEquals(20, Strip.height(app)); Strip.reset(app); assertEquals(36, Strip.height(app)); assertEquals(0, Strip.lift(app));
+    }
+    @Test public void stripRunsOnlyWhenOnAndAllowed() {
+        ShadowSettings.setCanDrawOverlays(false); Strip.on(app, true); assertNull(shadowOf(app).getNextStartedService());
+        ShadowSettings.setCanDrawOverlays(true); Strip.sync(app); assertEquals(Strip.class.getName(), shadowOf(app).getNextStartedService().getComponent().getClassName());
+        Strip.on(app, false); assertNotNull(shadowOf(app).getNextStoppedService());
+    }
+    @Test public void stripScreenAndReportOpen() {
+        Strip.on(app, true); Robolectric.buildActivity(ZoneActivity.class).setup().pause(); assertTrue(Report.text(app).contains("Strip: on"));
+    }
+    @Test public void panelIconIsHiddenUntilAskedFor() { assertFalse(PanelActivity.on(app)); PanelActivity.on(app, true); assertTrue(PanelActivity.on(app)); }
+    @Test public void withoutTheNewGlassThePanelIsFrosted() {
+        Look k = new Look(); k.reset(); assertEquals("hyper", k.style); assertEquals("frost", k.fit().style); k.setStyle("solid"); assertEquals("solid", k.fit().style);
+    }
 }

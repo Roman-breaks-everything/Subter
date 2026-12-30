@@ -31,12 +31,29 @@ final class Glass {
     private static void set(View v, String name, int value) throws Exception { call(View.class, v, name, new Class<?>[]{int.class}, value); }
     private static void set(View v, String name, int a, int b) throws Exception { call(View.class, v, name, new Class<?>[]{int.class, int.class}, a, b); }
 
-    static boolean supported() {
+    /** The bent glass, since HyperOS 4. */
+    static boolean supported() { return blurs() && yes("getSupportedBionicMaterial"); }
+    /** The blur of HyperOS, since HyperOS 3. HyperOS 1 and 2 have a part of these methods, but not setMiBlurWinType, without which the picture is wrong. */
+    static boolean blurs() { return yes("getSupportedMiBlur"); }
+    private static final Map<String, Boolean> answers = new HashMap<>(); // the phone does not change its mind, and looking for a method that is not there is slow
+    private static boolean yes(String question) {
+        return answers.computeIfAbsent(question, q -> { try { return Boolean.TRUE.equals(call(Class.forName("android.view.ViewRootImpl"), null, q, new Class<?>[0])); } catch (Throwable e) { return false; } });
+    }
+    /** For the report. */
+    static String last = "none"; static String about() { return supported() ? "HyperOS glass" : blurs() ? "HyperOS blur" : "no HyperOS blur"; }
+    static String property(String name) {
+        try { return (String) call(Class.forName("android.os.SystemProperties"), null, "get", new Class<?>[]{String.class}, name); } catch (Throwable e) { return "?"; }
+    }
+
+    /** Blur that Android itself puts behind a view, for phones without the methods of HyperOS. It has no layers of colour, those come from the tint. */
+    static boolean window(View v, Look k, float corner) {
         try {
-            Class<?> root = Class.forName("android.view.ViewRootImpl");
-            return Boolean.TRUE.equals(call(root, null, "getSupportedMiBlur", new Class<?>[0]))
-                    && Boolean.TRUE.equals(call(root, null, "getSupportedBionicMaterial", new Class<?>[0]));
-        } catch (Throwable e) { return false; }
+            if (!v.getContext().getSystemService(android.view.WindowManager.class).isCrossWindowBlurEnabled()) { last = "plain colour, window blur is off"; return false; }
+            Object root = call(View.class, v, "getViewRootImpl", new Class<?>[0]);
+            android.graphics.drawable.Drawable d = (android.graphics.drawable.Drawable) call(root.getClass(), root, "createBackgroundBlurDrawable", new Class<?>[0]);
+            call(d.getClass(), d, "setBlurRadius", new Class<?>[]{int.class}, k.solid() ? Math.max(1, Math.round(k.blur * 1.5f)) : 80);
+            call(d.getClass(), d, "setCornerRadius", new Class<?>[]{float.class}, corner); v.setBackground(d); last = "Android window blur"; return true;
+        } catch (Throwable e) { Log.w("PillTap", "window blur refused", e); last = "plain colour, window blur refused: " + e; return false; }
     }
 
     /**
@@ -45,13 +62,14 @@ final class Glass {
      * @param pane child of back that is drawn as glass; frosted and solid panels leave it empty
      */
     static boolean apply(View back, View pane, Look k, boolean dark, boolean behindWindow) {
-        if (!supported()) return false;
+        if (k.glass() ? !supported() : !blurs()) return false;
         try {
-            if (behindWindow && !Boolean.TRUE.equals(call(View.class, back, "setPassWindowBlurEnabled", new Class<?>[]{boolean.class}, true)))
-                return false;
+            if (behindWindow && !Boolean.TRUE.equals(call(View.class, back, "setPassWindowBlurEnabled", new Class<?>[]{boolean.class}, true))) {
+                last = "HyperOS blur refused"; return false;
+            }
             // Without this the picture is taken at a wrong scale and does not reach the right edge of the panel.
             if (behindWindow) call(View.class, back, "setMiBlurWinType", new Class<?>[]{int.class}, 1);
-            set(back, "setMiBackgroundBlurMode", 1);
+            set(back, "setMiBackgroundBlurMode", 1); if (behindWindow) last = "HyperOS " + k.style;
             if (!k.glass()) {
                 set(back, "setMiBackgroundBlurRadius", k.solid() ? Math.max(k.tileBlur > 0 ? 10 : 1, Math.round(k.blur * 1.5f)) : 70); set(back, "setMiViewBlurMode", 1); // tiles take their picture from the panel, so it cannot be quite sharp: they would turn black
                 if (!k.solid()) for (int[] c : dark ? FROST_DARK : FROST_LIGHT) call(View.class, back, "addMiBackgroundBlendColor", new Class<?>[]{int.class, int.class}, c[0], c[1]);
@@ -74,6 +92,7 @@ final class Glass {
 
     /** One tile. Soft glass gives every tile its own small glass, as the HyperOS control centre does; Apple forbids glass on glass, so liquid tiles are flat. */
     static boolean plate(View v, Look k, boolean dark, boolean on) {
+        if (!blurs()) return false;
         try {
             if (k.style.equals("hyper")) { if (on) { set(v, "setMiViewBlurMode", 0); return false; } glass(v, small(dark, k.transparency / 100f)); return true; }
             if (k.solid() && k.tileBlur > 0) { set(v, "setMiBackgroundBlurMode", 1); set(v, "setMiBackgroundBlurRadius", Math.round(k.tileBlur * 1.5f)); set(v, "setMiViewBlurMode", 1); return true; }
