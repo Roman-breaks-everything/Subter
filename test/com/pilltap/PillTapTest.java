@@ -554,6 +554,25 @@ public class PillTapTest {
     @Test public void stripScreenAndReportOpen() {
         Strip.on(app, true); Robolectric.buildActivity(ZoneActivity.class).setup().pause(); assertTrue(Report.text(app).contains("Strip: on"));
     }
+    /** The same steps as the launcher of HyperOS 2 takes over this file. */
+    @Test public void launcherOfHyperOs2CanReadTheGestureTarget() throws Exception {
+        android.content.res.Resources r = app.getResources(); int id = r.getIdentifier("entity_config", "xml", app.getPackageName()); assertTrue(id != 0);
+        android.content.res.XmlResourceParser p = r.getXml(id); int found = 0;
+        for (int e = p.getEventType(); e != 1; e = p.next()) {
+            if (e != 2 || !p.getName().equals("entity")) continue;
+            assertEquals("VoiceAssistant", p.getAttributeValue(null, "entityType")); assertEquals("NavDoubleClick", p.getAttributeValue(null, "triggerType")); assertEquals("all", p.getAttributeValue(null, "regionType")); assertEquals("Service", p.getAttributeValue(null, "launchType"));
+            assertTrue(r.getIdentifier(p.getAttributeValue(null, "title"), "string", app.getPackageName()) != 0);
+            p.next(); assertEquals("launchParams", p.getName());
+            assertEquals(app.getPackageName(), p.getAttributeValue(null, "packageName")); assertEquals(VoiceService.class.getName(), p.getAttributeValue(null, "className")); assertEquals(Intent.ACTION_ASSIST, p.getAttributeValue(null, "actionName")); found++;
+        }
+        assertEquals(1, found);
+        assertTrue(app.getPackageManager().getApplicationInfo(app.getPackageName(), PackageManager.GET_META_DATA).metaData.getBoolean("xiaoai.supportGestureLineWakeUp"));
+    }
+    /** What that launcher sends: another spelling of the key than HyperOS 4 has. */
+    @Test public void doubleTapOfHyperOs2IsRecognised() {
+        tap(new Intent(Intent.ACTION_ASSIST).putExtra("triggerType", "NavDoubleClick").putExtra("triggerFrom", "MiuiHome").putExtra("voice_assist_start_from_key", "double_click_fullscreen_gesture_line"));
+        assertEquals(CLAUDE, started().getComponent().getPackageName());
+    }
     @Test public void panelIconIsHiddenUntilAskedFor() { assertFalse(PanelActivity.on(app)); PanelActivity.on(app, true); assertTrue(PanelActivity.on(app)); }
     @Test public void withoutTheNewGlassThePanelIsFrosted() {
         Look k = new Look(); k.reset(); assertEquals("hyper", k.style); assertEquals("frost", k.fit().style); k.setStyle("solid"); assertEquals("solid", k.fit().style);

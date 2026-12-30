@@ -19,6 +19,8 @@
         android:allowBackup="false" android:theme="@style/App">
         <meta-data android:name="ShortcutKeyWakeUpVersion" android:value="6" />
         <meta-data android:name="HomeShortcutKeyWakeUpVersion" android:value="6" />
+        <!-- The launcher of HyperOS 2 starts the assistant from the pill only when it says so. -->
+        <meta-data android:name="xiaoai.supportGestureLineWakeUp" android:value="true" />
         <service android:name="com.xiaomi.voiceassistant.VoiceService" android:exported="true"
             android:foregroundServiceType="shortService">
             <intent-filter>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Read by the launcher of HyperOS 2: it takes the targets of the gestures on the navigation pill from this file of the package
+     com.miui.voiceassist. The attributes have no namespace, and launchParams must follow its entity with nothing in between: the
+     launcher reads them so. -->
+<entities><entity entityType="VoiceAssistant" triggerType="NavDoubleClick" title="nav_double_title" functionType="" functionName="" regionType="all" launchType="Service"><launchParams packageName="com.miui.voiceassist" className="com.xiaomi.voiceassistant.VoiceService" actionName="android.intent.action.ASSIST" methodName="" /></entity></entities>

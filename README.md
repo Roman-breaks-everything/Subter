@@ -20,7 +20,11 @@ The phones are drawn; the panels and the settings in them are real screenshots.
 
 ## HyperOS 1 to 3 (beta)
 
-This branch, `old-hyperos`, is for phones whose launcher has no double tap on the pill. **It has not been tried on such a phone yet**: it is built from what the launcher of HyperOS 1.0.14 does in its code.
+This branch, `old-hyperos`, is for older systems. **Nothing here has been tried on such a phone yet**: it is built from what the launchers of HyperOS 1 and 2 do in their code. On HyperOS 4 the beta was checked and works as 3.9 does.
+
+**HyperOS 2.** Its launcher has a double tap on the pill of its own and takes the target from a file inside the package `com.miui.voiceassist`; Subter now ships that file. Look for the double tap of the full screen indicator in Settings → Home screen → System navigation and choose Subter there. If there is no such setting, run once `adb shell settings put secure NavDoubleClick VoiceAssistant`. The zone described below is then not needed. HyperOS 3 has not been looked at.
+
+**HyperOS 1.** The launcher has no double tap on the pill, so Subter catches it itself:
 
 1. Allow **Display over other apps**, then open Action → **Double tap on HyperOS 1–3** and switch it on. Allow autostart and choose “No restrictions” for the battery there too, or HyperOS will stop it.
 2. Subter keeps an invisible zone under the pill. The launcher's own window lies above it, so swipes for Home and Recents stay with the system; it passes short taps down, and Subter counts them. In landscape the zone is taken away.
