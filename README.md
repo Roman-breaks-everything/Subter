@@ -33,6 +33,10 @@ The phones are drawn; the panels and the settings in them are real screenshots.
 - Four icon sets, tile shape, corner radius, colours for the light and the dark theme, height on the screen, six ways to appear and their speed.
 - Changes wait until you press Save; “Show menu” tries them out first.
 
+You choose how high the panel stands:
+
+![The panel at three heights: at the bottom, in the middle, higher up](screenshots/height.png)
+
 ![The settings: tiles, glass, colours and motion, permissions](screenshots/app.png)
 
 ## Install
