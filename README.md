@@ -70,6 +70,7 @@ Notes:
 - The zone is off in landscape.
 - Soft and Liquid glass require HyperOS 4. The panel uses Frosted glass instead.
 - While the zone is on, Android may ignore taps in some system dialogs, such as enabling an accessibility service. Turn the zone off for a moment.
+- Android may keep a notification that Subter is displaying over other apps. Give Subter notification access and it hides it, or mute that notification.
 - You can add a separate icon that opens the panel directly, for example for Quick ball.
 - Not working? Tap **Copy the report** on that screen and paste it into an [issue](https://github.com/Roman-breaks-everything/Subter/issues).
 

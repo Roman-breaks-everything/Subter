@@ -36,8 +36,8 @@ public class VoiceService extends Service {
 
     private static String trigger(Intent intent) {
         if (intent == null) return null;
-        if ("double_click_full_screen_gesture_line".equals(
-                intent.getStringExtra("voice_assist_start_from_key"))) return "NavDoubleClick";
+        String key = intent.getStringExtra("voice_assist_start_from_key"); // HyperOS 4 and HyperOS 2 spell it differently
+        if ("double_click_full_screen_gesture_line".equals(key) || "double_click_fullscreen_gesture_line".equals(key)) return "NavDoubleClick";
         return intent.getStringExtra("triggerType");
     }
 

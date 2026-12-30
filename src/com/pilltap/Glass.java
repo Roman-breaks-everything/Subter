@@ -34,10 +34,18 @@ final class Glass {
     /** The bent glass, since HyperOS 4. */
     static boolean supported() { return blurs() && yes("getSupportedBionicMaterial"); }
     /** The blur of HyperOS, since HyperOS 3. HyperOS 1 and 2 have a part of these methods, but not setMiBlurWinType, without which the picture is wrong. */
-    static boolean blurs() { return yes("getSupportedMiBlur"); }
-    private static final Map<String, Boolean> answers = new HashMap<>(); // the phone does not change its mind, and looking for a method that is not there is slow
+    static boolean blurs() { return yes("getSupportedMiBlur") && has("setMiBlurWinType"); }
+    /** Looking for a method that is not there is slow, so its absence is remembered. The answers are not: a setting of the phone may change them. */
+    private static final Set<String> missing = new HashSet<>(), present = new HashSet<>();
     private static boolean yes(String question) {
-        return answers.computeIfAbsent(question, q -> { try { return Boolean.TRUE.equals(call(Class.forName("android.view.ViewRootImpl"), null, q, new Class<?>[0])); } catch (Throwable e) { return false; } });
+        if (missing.contains(question)) return false;
+        try { return Boolean.TRUE.equals(call(Class.forName("android.view.ViewRootImpl"), null, question, new Class<?>[0])); }
+        catch (NoSuchMethodException e) { missing.add(question); return false; } catch (Throwable e) { return false; }
+    }
+    private static boolean has(String viewMethod) {
+        if (present.contains(viewMethod)) return true; if (missing.contains(viewMethod) || METHODS == null) return false;
+        for (Method m : METHODS.get(View.class)) if (m.getName().equals(viewMethod)) { present.add(viewMethod); return true; }
+        missing.add(viewMethod); return false;
     }
     /** For the report. */
     static String last = "none"; static String about() { return supported() ? "HyperOS glass" : blurs() ? "HyperOS blur" : "no HyperOS blur"; }

@@ -34,7 +34,7 @@ public class DesignActivity extends Activity {
     private void sample() {
         List<String> ids = Actions.menu(draft); if (ids.isEmpty()) ids = Arrays.asList("play", "home", "shade", "camera");
         sample.removeAllViews(); sample.setBackground(new Rings(dark, ui.dp(22)));
-        sample.addView(shown = new Panel(this, look, dark, ids.subList(0, Math.min(Panel.columns(this), ids.size())), false, id -> { }, null, null), new FrameLayout.LayoutParams(-1, -2));
+        sample.addView(shown = new Panel(this, Look.of(draft).fit(), dark, ids.subList(0, Math.min(Panel.columns(this), ids.size())), false, id -> { }, null, null), new FrameLayout.LayoutParams(-1, -2));
     }
     private void play() { Panel p = shown; p.post(() -> Motion.in(p, look, sample.getHeight() - p.getTop())); }
     private void change(Runnable r) { r.run(); look.save(draft); draw(); bar.refresh(); }

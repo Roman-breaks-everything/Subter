@@ -579,6 +579,9 @@ public class PillTapTest {
         tap(new Intent(Intent.ACTION_ASSIST).putExtra("triggerType", "NavDoubleClick").putExtra("triggerFrom", "MiuiHome").putExtra("voice_assist_start_from_key", "double_click_fullscreen_gesture_line"));
         assertEquals(CLAUDE, started().getComponent().getPackageName());
     }
+    @Test public void doubleTapOfHyperOs2IsRecognisedByItsKeyAlone() {
+        tap(new Intent().putExtra("voice_assist_start_from_key", "double_click_fullscreen_gesture_line")); assertEquals(CLAUDE, started().getComponent().getPackageName());
+    }
     @Test public void panelIconIsHiddenUntilAskedFor() { assertFalse(PanelActivity.on(app)); PanelActivity.on(app, true); assertTrue(PanelActivity.on(app)); }
     @Test public void withoutTheNewGlassThePanelIsFrosted() {
         Look k = new Look(); k.reset(); assertEquals("hyper", k.style); assertEquals("frost", k.fit().style); k.setStyle("solid"); assertEquals("solid", k.fit().style);
