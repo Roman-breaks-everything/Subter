@@ -1,23 +1,16 @@
 # Subter
 
-A panel of quick actions for Xiaomi HyperOS. Double tap the navigation pill at the bottom of the screen and it slides up over whatever app you are in. *Subter* is Latin for “underneath”.
+A panel of quick actions for Xiaomi HyperOS. Double tap the navigation pill, the thin line at the very bottom of the screen, and the panel slides up from below over whatever app you are in. *Subter* is Latin for “underneath”.
 
 No accessibility service. No internet permission: nothing leaves the phone. No third-party libraries, 220 KB. English and Russian UI.
 
-<p>
-  <img src="screenshots/soft.png" width="200">
-  <img src="screenshots/liquid.png" width="200">
-  <img src="screenshots/frosted.png" width="200">
-  <img src="screenshots/custom.png" width="200">
-</p>
-<p>
-  <img src="screenshots/soft_dark.png" width="200">
-  <img src="screenshots/liquid_dark.png" width="200">
-  <img src="screenshots/frosted_dark.png" width="200">
-  <img src="screenshots/custom_dark.png" width="200">
-</p>
+![Double tap the bar at the bottom of the screen, the panel slides up over the app](screenshots/how.png)
 
-Left to right: Soft glass, Liquid glass, Frosted glass, Custom.
+![Four styles in the light theme: Soft glass, Liquid glass, Frosted glass, Custom](screenshots/styles.png)
+
+![The same four styles in the dark theme](screenshots/styles_dark.png)
+
+The phones are drawn; the panels and the settings in them are real screenshots.
 
 ## Read this first
 
@@ -40,12 +33,7 @@ Left to right: Soft glass, Liquid glass, Frosted glass, Custom.
 - Four icon sets, tile shape, corner radius, colours for the light and the dark theme, height on the screen, six ways to appear and their speed.
 - Changes wait until you press Save; “Show menu” tries them out first.
 
-<p>
-  <img src="screenshots/menu.png" width="200">
-  <img src="screenshots/design.png" width="200">
-  <img src="screenshots/design_more.png" width="200">
-  <img src="screenshots/settings.png" width="200">
-</p>
+![The settings: tiles, glass, colours and motion, permissions](screenshots/app.png)
 
 ## Install
 
