@@ -23,22 +23,6 @@ The phones are drawn; the panels and the settings in them are real screenshots.
 
 Subter takes the place of Xiaomi's voice assistant: HyperOS sends the double tap only to the package `com.miui.voiceassist`, so Subter is installed under that name. It is not a Xiaomi app and is not connected with Xiaomi. If Xiaomi's assistant is on your phone, Subter will not install over it.
 
-## HyperOS 1 to 3 (beta)
-
-This branch, `old-hyperos`, is for older systems. **Nothing here has been tried on such a phone yet**: it is built from what the launchers of HyperOS 1 and 2 do in their code. On HyperOS 4 the beta was checked and works as 3.9 does.
-
-**HyperOS 2.** Its launcher has a double tap on the pill of its own and takes the target from a file inside the package `com.miui.voiceassist`; Subter now ships that file. Look for the double tap of the full screen indicator in Settings → Home screen → System navigation and choose Subter there. If there is no such setting, run once `adb shell settings put secure NavDoubleClick VoiceAssistant`. The zone described below is then not needed. HyperOS 3 has not been looked at.
-
-**HyperOS 1.** The launcher has no double tap on the pill, so Subter catches it itself:
-
-1. Allow **Display over other apps**, then open Action → **Double tap on HyperOS 1–3** and switch it on. Allow autostart and choose “No restrictions” for the battery there too, or HyperOS will stop it.
-2. Subter keeps an invisible zone under the pill. The launcher's own window lies above it, so swipes for Home and Recents stay with the system; it passes short taps down, and Subter counts them. In landscape the zone is taken away.
-3. Width, height and distance from the edge can be changed; the zone is painted while its settings are open. With the pill hidden in HyperOS the zone is higher by default, and its upper part takes touches from apps.
-4. There can be a separate icon that opens the panel at once, for example for the Quick ball.
-5. Soft and Liquid glass need HyperOS 4. Here the panel is frosted, with the blur of HyperOS 3 or of Android itself.
-6. While the zone is on, Android may refuse taps in a few of its own dialogs, such as switching on an accessibility service ("an app is obscuring a permission request"). Switch the zone off for that moment.
-7. If something fails, **Copy the report** on the same screen and attach it to an issue. It holds the phone model, system version, zone settings and the last touches in the zone.
-
 ## What it does
 
 - **Double tap on the pill** opens the panel, or runs any single action or app you choose instead.
