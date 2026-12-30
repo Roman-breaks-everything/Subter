@@ -49,7 +49,7 @@ Left to right: Soft glass, Liquid glass, Frosted glass, Custom.
 
 ## Install
 
-1. Download [Subter-3.9.apk](release/Subter-3.9.apk) and install it. Android 14 or newer.
+1. Download the APK from the [latest release](https://github.com/Roman-breaks-everything/Subter/releases/latest) and install it. Android 14 or newer.
 2. In the app's page in Settings, allow **Display over other apps** and, under **Other permissions**, opening windows while running in the background. Without them the double tap has nothing to open the panel with.
 3. Double tap the pill. If nothing happens, check that HyperOS sends the gesture to the assistant: `adb shell settings get secure NavDoubleClick` should answer `VoiceAssistant`. It was so on the test phone from the start.
 
@@ -89,3 +89,7 @@ The code is still in the package `com.pilltap`, after the app's first name.
 ## Icons
 
 [Tabler Icons](https://tabler.io/icons) and [Phosphor Icons](https://phosphoricons.com) under the MIT licence, [Material Symbols](https://fonts.google.com/icons) under Apache 2.0. The licence texts are in [`res/raw`](res/raw) and in the app under Settings → About.
+
+## License
+
+[MIT](LICENSE). The icons keep their own licences, see above.
