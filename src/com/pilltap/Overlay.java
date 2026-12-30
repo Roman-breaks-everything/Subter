@@ -17,10 +17,16 @@ final class Overlay implements Menu.Shell {
     private static final Handler main = new Handler(Looper.getMainLooper());
     private final Context c; private final WindowManager windows; private final WindowManager.LayoutParams params; private final FrameLayout holder; private final String trial;
     private Menu menu; private boolean open, seen;
+    /** Said once while the app lives: a reminder at every double tap would only annoy. */
+    static boolean hinted;
 
     static void show(Context any, String trial) {
         Context app = any.getApplicationContext();
-        if (!Settings.canDrawOverlays(app)) { spare(app, trial); return; }
+        if (!Settings.canDrawOverlays(app)) {
+            // The spare screen may be refused too when the call comes from the background, and nothing would be seen at all.
+            if (trial == null && !hinted) { hinted = true; Actions.toast(app, Lang.t(app, "Открой Subter, чтобы закончить настройку", "Open Subter to finish setup")); }
+            spare(app, trial); return;
+        }
         try { new Overlay(app, trial).add(); } catch (RuntimeException e) { Log.w("PillTap", "no window over other apps", e); spare(app, trial); }
     }
     private static void spare(Context app, String trial) { Actions.open(app, new Intent(app, MenuActivity.class).putExtra("trial", trial)); }

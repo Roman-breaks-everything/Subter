@@ -18,7 +18,8 @@ A quick actions panel for Xiaomi HyperOS. Double-tap the navigation pill at the 
 | HyperOS | Status |
 |---|---|
 | 4 | Works. Tested on a Xiaomi 14 Ultra (Android 17, EEA). |
-| 1 and 2 | [Beta](#older-hyperos-beta), not tested on a real device yet. |
+| 1 | [Beta](#older-hyperos-beta). Tried on one Xiaomi 14 with the pill hidden. |
+| 2 | [Beta](#older-hyperos-beta), not tested on a real device yet. |
 | 3 | Not tested. |
 
 Subter installs as `com.miui.voiceassist`, because HyperOS only sends the double tap to that package. It is not a Xiaomi app. If Xiaomi's voice assistant is already on your phone, Subter can't be installed.
@@ -52,7 +53,7 @@ If nothing happens, run `adb shell settings get secure NavDoubleClick`. It shoul
 
 ## Older HyperOS (beta)
 
-Use [3.10 beta 1](https://github.com/Roman-breaks-everything/Subter/releases/tag/v3.10-beta1). It is based on the launcher code of HyperOS 1 and 2 and **hasn't been tested on those versions yet**. The source is in the [`old-hyperos`](https://github.com/Roman-breaks-everything/Subter/tree/old-hyperos) branch.
+Use [3.10 beta 2](https://github.com/Roman-breaks-everything/Subter/releases/tag/v3.10-beta2). Beta 1 was tried on a Xiaomi 14 with HyperOS 1.0.14 and a hidden pill; beta 2 fixes what that run found. With the pill shown, and on HyperOS 2, nothing has been tested on a real device yet. The source is in the [`old-hyperos`](https://github.com/Roman-breaks-everything/Subter/tree/old-hyperos) branch.
 
 ### HyperOS 1
 
@@ -61,7 +62,7 @@ The launcher has no double-tap gesture, so Subter adds an invisible tap zone und
 ![Double-tap the pill, the panel slides up, the zone can be resized](screenshots/zone.png)
 
 1. Install the beta. In the app's system settings, allow **Display over other apps** and, under **Other permissions**, opening windows while running in the background.
-2. In Subter, go to Action → **Double tap on HyperOS 1–3** and turn it on. On the same screen, enable autostart and set the battery saver to “No restrictions”, so HyperOS doesn't kill it.
+2. In Subter, go to Action → **Double tap on HyperOS 1–3** and turn it on. On the same screen, enable autostart and set the battery saver to “No restrictions”. Without autostart the zone is gone after a restart or a crash until you open Subter again; HyperOS may switch autostart off when the app is updated.
 3. Double-tap the pill. While that screen is open, the zone is highlighted in blue, so you can test it right there.
 
 Notes:

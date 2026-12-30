@@ -83,6 +83,9 @@ public class SettingsActivity extends Activity {
                 Strip.on(this) && !Settings.canDrawOverlays(this) ? ui.t("Нужно разрешение «Поверх других приложений»", "Needs the permission Display over other apps")
                 : Strip.on(this) ? ui.t("Включён, зона тапа ", "On, tap zone ") + Strip.width(this) + "×" + Strip.height(this) : Strip.unneeded(this) ? ui.t("Здесь не нужен", "Not needed here") : ui.t("Включи, если двойной тап не открывает панель", "Turn on if the double tap does not open the panel"), () -> startActivity(new Intent(this, ZoneActivity.class))));
         if (!now.equals("menu")) return;
+        if (!Settings.canDrawOverlays(this)) ui.card(l, null).addView(ui.line(ui.icon(R.drawable.ic_shield_check, ui.text, 22), ui.t("Поверх других приложений", "Display over other apps"),
+                ui.t("Нужно, чтобы панель выезжала поверх открытого приложения", "Needed for the panel to slide up over the app you are in"), ui.action(ui.t("Выдать", "Allow")),
+                () -> grant(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName())))));
         List<String> names = new ArrayList<>(); for (String id : Actions.menu(this)) names.add(Actions.title(this, id));
         ui.card(l, null).addView(ui.link(R.drawable.ic_layout_grid, ui.t("Плитки меню", "Menu tiles"),
                 names.isEmpty() ? ui.t("Пока пусто", "Empty") : String.join(", ", names), () -> pager.go(1, true)));
@@ -209,8 +212,9 @@ public class SettingsActivity extends Activity {
         TextView later = ui.bold(ui.t("Позже", "Later"), 16, ui.text); later.setGravity(Gravity.CENTER); later.setMinHeight(ui.dp(52)); ui.press(later, ui.dp(16), () -> d[0].dismiss()); l.addView(later);
         d[0] = ui.sheet(ui.t("Нужно разрешение Android", "Android permission needed"), null, l, false);
     }
-    private void grant(Actions.Need n) {
-        try { startActivity(Actions.request(this, n)); } catch (ActivityNotFoundException e) { Actions.toast(this, ui.t("Такого экрана на телефоне нет", "This phone has no such screen")); }
+    private void grant(Actions.Need n) { grant(Actions.request(this, n)); }
+    private void grant(Intent screen) {
+        try { startActivity(screen); } catch (ActivityNotFoundException e) { Actions.toast(this, ui.t("Такого экрана на телефоне нет", "This phone has no such screen")); }
     }
 
     private View designLine() {

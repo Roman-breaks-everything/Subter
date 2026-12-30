@@ -27,7 +27,7 @@ public class PillTapTest {
     Application app;
 
     @Before public void setUp() {
-        app = RuntimeEnvironment.getApplication(); Actions.prefs(app).edit().putString("lang", "ru").putString("double", "app:" + CLAUDE).commit(); blocks(false); Menu.live = null; Menu.closed = 0;
+        app = RuntimeEnvironment.getApplication(); Actions.prefs(app).edit().putString("lang", "ru").putString("double", "app:" + CLAUDE).commit(); blocks(false); Menu.live = null; Menu.closed = 0; Overlay.hinted = false;
         installApp(CLAUDE); installApp("com.a"); installApp("com.b"); installHome("com.home");
     }
 
@@ -621,6 +621,18 @@ public class PillTapTest {
         Actions.prefs(app).edit().remove("double").commit(); tap(gesture("NavDoubleClick")); assertEquals(MenuActivity.class.getName(), started().getComponent().getClassName());
     }
 
+    /** The system starts the app by the gesture before anyone opened it: with no permission nothing may show, so it says where to go. */
+    @Test public void aDoubleTapThatCannotShowThePanelSaysWhereToGo() {
+        Actions.prefs(app).edit().remove("double").commit(); ShadowSettings.setCanDrawOverlays(false); ShadowToast.reset();
+        tap(gesture("NavDoubleClick")); assertEquals("Открой Subter, чтобы закончить настройку", ShadowToast.getTextOfLatestToast());
+        ShadowToast.reset(); tap(gesture("NavDoubleClick")); assertNull("said once", ShadowToast.getTextOfLatestToast());
+    }
+    @Test public void withThePermissionNothingIsSaid() { ShadowToast.reset(); overlay("home"); assertNull(ShadowToast.getTextOfLatestToast()); }
+    @Test public void thePanelAsksForItsWindowOnTheFirstTab() {
+        Actions.prefs(app).edit().putString("double", "menu").commit(); ShadowSettings.setCanDrawOverlays(false); SettingsActivity a = settings(); while (started() != null) { }
+        press(content(a), "Поверх других приложений"); Intent i = started(); assertEquals(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, i.getAction()); assertEquals("package:" + app.getPackageName(), i.getDataString());
+        ShadowSettings.setCanDrawOverlays(true); assertNull(find(content(settings()), "Поверх других приложений"));
+    }
     /** Case 59. */
     @Test public void twoLongPressesAreNotADoubleTap() { Strip s = strip(); fired(); touch(s, 50, 0, 400); pass(50); touch(s, 50, 0, 400); assertFalse(fired()); assertTrue(Report.text(app).contains("not a tap")); }
     /** Case 60: density is 1 here, so pixels are dp. */
