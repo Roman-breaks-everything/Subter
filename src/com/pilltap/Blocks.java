@@ -45,11 +45,16 @@ final class Blocks {
         this.ui = ui; this.look = look; this.dark = dark; this.host = host; c = ui.c;
         text = look.text(dark); accent = look.mark(c, dark); top = ui.column(); bottom = ui.column();
         top.setPadding(ui.dp(12), 0, ui.dp(4), 0); bottom.setPadding(ui.dp(12), 0, ui.dp(12), 0);
-        if (Kind.MUSIC.on(p) && Actions.granted(c, Actions.Need.NOTES)) player();
+        if (Kind.MUSIC.on(p)) { if (Actions.granted(c, Actions.Need.NOTES)) player(); else ask(); }
         if (Kind.VOLUME.on(p)) volume();
         if (Kind.BRIGHTNESS.on(p)) brightness();
     }
-    boolean empty() { return bottom.getChildCount() == 0 && (top.getChildCount() == 0 || track.getVisibility() != View.VISIBLE); }
+    boolean empty() { return bottom.getChildCount() == 0 && (top.getChildCount() == 0 || track != null && track.getVisibility() != View.VISIBLE); }
+    /** The track cannot be read without notification access: one line says so and leads to the permission. */
+    private void ask() {
+        TextView t = ui.text(ui.t("«Сейчас играет»: нужен доступ к уведомлениям", "Now playing needs notification access"), 14, text); t.setGravity(Gravity.CENTER_VERTICAL); t.setMinHeight(ui.dp(48)); t.setPadding(ui.dp(4), 0, ui.dp(4), 0);
+        ui.press(t, ui.dp(12), () -> go(Actions.request(c, Actions.Need.NOTES))); top.addView(t, new LinearLayout.LayoutParams(-1, -2));
+    }
 
     /** Listening only while the menu is on screen. */
     void start() {
@@ -98,13 +103,14 @@ final class Blocks {
             if (!on) { byHand(false); return; }
             if (Actions.granted(c, Actions.Need.DND)) { refused("x_dark"); return; }
             Actions.toast(c, ui.t("Нужно разрешение: ", "Permission needed: ") + Actions.needName(c, Actions.Need.DND)); go(Actions.request(c, Actions.Need.DND)); });
+        if (!Modes.hasReading(c)) return; // only HyperOS has this mode
         read = toggle("x_read", ui.t("Режим чтения", "Reading mode"), "x_read"); mark(read, Modes.reading(c)); r.addView(read);
         read.setOnClickListener(v -> { boolean on = !Modes.reading(c); if (Modes.setReading(c, on)) mark(read, on); else refused("x_read"); });
     }
     /** The sun has an "A" in it while the phone chooses the brightness itself; Phosphor has no such picture, so Tabler lends its own. */
     private void autoMark() { boolean on = Modes.auto(c); auto.icon.setImageResource(!on ? Icons.of(look.icons, "x_sun") : look.icons.equals("solid") ? Icons.of("solid", "autobright") : R.drawable.ic_brightness_auto); mark(auto, on); }
     private void byHand(boolean on) {
-        Actions.toast(c, on ? ui.t("HyperOS не дала включить тёмную тему, включи её здесь", "HyperOS refused the dark theme, turn it on here")
+        Actions.toast(c, on ? ui.t("Система не дала включить тёмную тему, включи её здесь", "The system refused the dark theme, turn it on here")
                 : ui.t("Тёмную тему включило расписание, выключить её можно только здесь", "The schedule turned the dark theme on, it can only be turned off here"));
         refused("x_dark");
     }

@@ -45,6 +45,10 @@ public class Strip extends Service {
     /** Whether the strip takes touches away from apps: all of it when the pill is hidden, else the part above the launcher's window. */
     static boolean overApps(Context c) { return hidden(c) || lift(c) + height(c) > 25; }
     /** HyperOS 4 sends the double tap to the assistant by itself, but only while the pill is shown. */
+    /** Three buttons, not gestures: the bar of the buttons takes the touches at the bottom edge, so the zone under them hears nothing. */
+    static boolean buttons(Context c) {
+        try { return Settings.Secure.getInt(c.getContentResolver(), "navigation_mode", -1) == 0 && Settings.Global.getInt(c.getContentResolver(), "force_fsg_nav_bar", 0) != 1; } catch (RuntimeException e) { return false; }
+    }
     static boolean unneeded(Context c) { return sends(c) && !hidden(c); }
     /** The gesture of the system is there, and hiding the pill has switched it off: seen on HyperOS 4. */
     static boolean silenced(Context c) { return sends(c) && hidden(c); }

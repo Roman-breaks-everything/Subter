@@ -28,6 +28,7 @@ public class PillTapTest {
 
     @Before public void setUp() {
         app = RuntimeEnvironment.getApplication(); Actions.prefs(app).edit().putString("lang", "ru").putString("double", "app:" + CLAUDE).commit(); blocks(false); Menu.live = null; Menu.closed = 0; Overlay.hinted = false;
+        Settings.System.putInt(app.getContentResolver(), Modes.READING, 0); // as on HyperOS, where the reading mode exists
         installApp(CLAUDE); installApp("com.a"); installApp("com.b"); installHome("com.home");
     }
 
@@ -140,7 +141,8 @@ public class PillTapTest {
         if (items != null) Actions.prefs(app).edit().putString("menu", items).commit();
         return Robolectric.buildActivity(MenuActivity.class).setup().get();
     }
-    @Test public void menuShowsDefaults() { assertTrue(grid(openMenu(null)).getChildCount() >= 7); }
+    @Test public void menuShowsDefaults() { assertTrue(grid(openMenu(null)).getChildCount() >= 6); }
+    @Test public void defaultTilesHaveNoPause() { Actions.prefs(app).edit().remove("menu").commit(); assertFalse("the Now playing line already has a pause", Actions.menu(app).contains("play")); assertTrue(Actions.menu(app).contains("prev")); }
     @Test public void menuTapRunsActionAndCloses() {
         MenuActivity m = openMenu("app:com.b"); grid(m).getChildAt(0).performClick(); settle(); assertTrue(m.isFinishing()); assertEquals("com.b", started().getComponent().getPackageName());
     }
@@ -220,6 +222,23 @@ public class PillTapTest {
     @Test public void readingModeSwitchesWhenTheSystemAllows() {
         blocks(true); special(AppOpsManager.MODE_ALLOWED); MenuActivity m = openMenu("home"); press(page(m), "Режим чтения"); assertTrue(Modes.reading(app)); assertTrue(find(page(m), "Режим чтения").isSelected());
         press(page(m), "Режим чтения"); assertFalse(Modes.reading(app));
+    }
+    @Test public void readingModeIsOnlyWhereTheSystemHasIt() {
+        blocks(true); special(AppOpsManager.MODE_ALLOWED); assertNotNull(find(page(openMenu("home")), "Режим чтения"));
+        android.provider.Settings.System.putString(app.getContentResolver(), Modes.READING, null); assertFalse(Modes.hasReading(app));
+        MenuActivity m = openMenu("home"); assertNull("plain Android has no reading mode", find(page(m), "Режим чтения")); assertNotNull(find(page(m), "Тёмная тема"));
+    }
+    @Test public void nowPlayingAsksForNotificationAccess() {
+        blocks(true); MenuActivity m = openMenu("home"); assertTrue(texts(page(m)).contains("«Сейчас играет»: нужен доступ к уведомлениям"));
+        press(page(m), "«Сейчас играет»"); settle(); assertEquals(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, started().getAction());
+        Blocks.Kind.MUSIC.set(app, false); assertFalse("no line when the block is off", texts(page(openMenu("home"))).contains("«Сейчас играет»: нужен доступ к уведомлениям"));
+        Blocks.Kind.MUSIC.set(app, true); music(false); assertFalse("no line once access is given", texts(page(openMenu("home"))).contains("«Сейчас играет»: нужен доступ к уведомлениям"));
+    }
+    @Test public void threeButtonsAreNamedOnTheZoneScreen() {
+        android.content.ContentResolver r = app.getContentResolver(); assertFalse("unknown navigation says nothing", Strip.buttons(app));
+        Settings.Secure.putInt(r, "navigation_mode", 2); assertFalse(Strip.buttons(app)); assertFalse(shows(zone(), "Сейчас включены три кнопки"));
+        Settings.Secure.putInt(r, "navigation_mode", 0); assertTrue(Strip.buttons(app)); assertTrue(shows(zone(), "Сейчас включены три кнопки"));
+        Settings.Global.putInt(r, "force_fsg_nav_bar", 1); assertFalse("HyperOS gestures", Strip.buttons(app));
     }
     @Test public void holdingATileOpensItsSettings() {
         MenuActivity m = openMenu("app:com.b,bt"); assertTrue(grid(m).getChildAt(0).performLongClick()); settle(); assertTrue(m.isFinishing());
@@ -386,8 +405,8 @@ public class PillTapTest {
         press(page(d), "Сохранить"); assertEquals("frost", Look.of(app).style); assertEquals(Arrays.asList("volume"), Actions.menu(app)); assertFalse(Draft.dirty(app));
     }
     @Test public void leavingWithoutSavingAsks() {
-        SettingsActivity s = settings(); press(page(s), "Пауза"); press(sheet(), "Убрать"); Draft.ask(s, new Ui(s), s::finish); press(sheet(), "Не сохранять"); assertTrue(s.isFinishing()); assertFalse(Draft.dirty(app)); assertTrue(menu().contains("play"));
-        s = settings(); press(page(s), "Пауза"); press(sheet(), "Убрать"); Draft.ask(s, new Ui(s), s::finish); press(sheet(), "Сохранить"); assertFalse(Actions.menu(app).contains("play"));
+        SettingsActivity s = settings(); press(page(s), "Автоповорот"); press(sheet(), "Убрать"); Draft.ask(s, new Ui(s), s::finish); press(sheet(), "Не сохранять"); assertTrue(s.isFinishing()); assertFalse(Draft.dirty(app)); assertTrue(menu().contains("rotate"));
+        s = settings(); press(page(s), "Автоповорот"); press(sheet(), "Убрать"); Draft.ask(s, new Ui(s), s::finish); press(sheet(), "Сохранить"); assertFalse(Actions.menu(app).contains("rotate"));
     }
     @Test public void trialShowsTheDraftAndRunsNothing() {
         Actions.prefs(app).edit().putString("menu", "app:com.b").commit(); Draft.drop(app); Actions.saveMenu(Draft.of(app), Arrays.asList("home", "volume"));
@@ -500,7 +519,7 @@ public class PillTapTest {
         float d = app.getResources().getDisplayMetrics().density; Actions.prefs(app).edit().putString("double", "menu").commit();
         SettingsActivity s = settings(); audit(page(s), d, "settings"); audit(page(design()), d, "design");
         audit(page(Robolectric.buildActivity(AboutActivity.class).setup().get()), d, "about"); audit(page(openMenu(null)), d, "menu"); special(AppOpsManager.MODE_ALLOWED); music(true); blocks(true); audit(page(openMenu(null)), d, "menu with blocks"); audit(page(settings()), d, "settings with blocks"); special(AppOpsManager.MODE_IGNORED); audit(page(openMenu(null)), d, "no permission"); blocks(false);
-        press(page(s), "Пауза"); audit(sheet(), d, "tile"); press(sheet(), "Закрыть"); press(page(s), "Язык"); audit(sheet(), d, "language"); press(sheet(), "Закрыть");
+        press(page(s), "Автоповорот"); audit(sheet(), d, "tile"); press(sheet(), "Закрыть"); press(page(s), "Язык"); audit(sheet(), d, "language"); press(sheet(), "Закрыть");
         press(page(s), "Добавить"); audit(sheet(), d, "picker");
     }
 

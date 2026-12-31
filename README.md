@@ -6,7 +6,7 @@ Double-tap the thin bar at the bottom of the screen, and your own panel slides u
 - No accessibility service and no internet permission.
 - Each permission is requested only when you add something that needs it.
 
-**[Download the APK](https://github.com/Roman-breaks-everything/Subter/releases/latest)** · Android 14 or newer · works on HyperOS 4, [beta](#older-hyperos-beta) for HyperOS 1 and 2, not tested on HyperOS 3 · free, open source · English and Russian
+**[Download the APK](https://github.com/Roman-breaks-everything/Subter/releases/latest)** · Android 14 or newer · works on HyperOS 4 and 1, not tested on HyperOS 2 and 3 · free, open source · English and Russian
 
 **Before you install:** if Xiaomi's voice assistant is already on your phone, Subter can't be installed. [Why](#compatibility)
 
@@ -21,7 +21,8 @@ Double-tap the thin bar at the bottom of the screen, and your own panel slides u
 | HyperOS | Status |
 |---|---|
 | 4 | Works. Tested on a Xiaomi 14 Ultra (Android 17, EEA). |
-| 1 and 2 | [Beta](#older-hyperos-beta). |
+| 1 | Works with a [tap zone](#hyperos-1). Tested on a Xiaomi 14 (HyperOS 1.0.14, Android 14, EEA). |
+| 2 | Not tested. [How it should work](#hyperos-2). |
 | 3 | Not tested. |
 
 Subter installs as `com.miui.voiceassist`, because HyperOS only sends the double tap to that package. It is not a Xiaomi app. If Xiaomi's voice assistant is already on your phone, Subter can't be installed.
@@ -53,9 +54,7 @@ Subter installs as `com.miui.voiceassist`, because HyperOS only sends the double
 
 If nothing happens, run `adb shell settings get secure NavDoubleClick`. It should return `VoiceAssistant`.
 
-## Older HyperOS (beta)
-
-Use [3.10 beta 2](https://github.com/Roman-breaks-everything/Subter/releases/tag/v3.10-beta2). It hasn't been tested much on these versions.
+## Older HyperOS
 
 ### HyperOS 1
 
@@ -63,7 +62,7 @@ The launcher has no double-tap gesture, so Subter adds an invisible tap zone und
 
 ![Double-tap the pill, the panel slides up, the zone can be resized](screenshots/zone.png)
 
-1. Install the beta as described above.
+1. Install Subter as described above.
 2. In Subter, go to Action → **Double tap on HyperOS 1–3** and turn it on. On the same screen, enable autostart, or the zone won't come back after a restart.
 3. Double-tap the pill. While that screen is open, the zone is highlighted in blue, so you can test it right there.
 
@@ -72,6 +71,7 @@ Notes:
 - System swipes for Home and Recents keep working.
 - If the pill is hidden in HyperOS settings, taps and scrolling inside the zone don't reach the app. Keep the zone small.
 - The zone is off in landscape.
+- With three-button navigation the zone under the buttons gets no taps. Turn on **Separate icon for the panel** on the same screen instead.
 - Not working? Tap **Copy the report** on that screen and paste it into an [issue](https://github.com/Roman-breaks-everything/Subter/issues).
 
 ### HyperOS 2

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The package name and VoiceService class name are the ones the HyperOS launcher calls. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.miui.voiceassist" android:versionCode="700000014" android:versionName="3.10-beta2-subter">
+    package="com.miui.voiceassist" android:versionCode="700000015" android:versionName="3.10-subter">
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -14,6 +14,8 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
     <queries>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+        <!-- The launcher must be seen to leave it out of "previous app"; unseen, the fallback home of Settings is taken for it. -->
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent>
         <intent><action android:name="android.media.action.STILL_IMAGE_CAMERA" /></intent>
         <intent><action android:name="android.intent.action.ASSIST" /></intent>
     </queries>

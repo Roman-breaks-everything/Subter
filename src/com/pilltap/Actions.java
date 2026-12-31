@@ -131,7 +131,7 @@ final class Actions {
     static List<String> menu(SharedPreferences p) {
         List<String> r = new ArrayList<>();
         // Skips blanks and actions that a newer or older version does not know.
-        for (String id : p.getString("menu", "app:com.anthropic.claude,play,prev,shade,rotate,silent,camera").split(","))
+        for (String id : p.getString("menu", "app:com.anthropic.claude,prev,shade,rotate,silent,camera").split(","))
             if ((id.startsWith("app:") || ALL.containsKey(id)) && !r.contains(id)) r.add(id);
         return r;
     }
@@ -193,7 +193,7 @@ final class Actions {
             case "play": case "next": case "back": case "volume": case "silent": r.add(new Intent(Settings.ACTION_SOUND_SETTINGS)); break;
             case "dnd": r.add(new Intent("android.settings.ZEN_MODE_SETTINGS")); r.add(new Intent(Settings.ACTION_SOUND_SETTINGS)); break;
             case "rotate": r.add(new Intent(Settings.ACTION_AUTO_ROTATE_SETTINGS)); r.add(new Intent(Settings.ACTION_DISPLAY_SETTINGS)); break;
-            case "x_dark": r.add(new Intent().setClassName("com.android.settings", "com.android.settings.display.DarkModeActivity")); r.add(new Intent("android.settings.DARK_THEME_SETTINGS")); r.add(new Intent(Settings.ACTION_DISPLAY_SETTINGS)); break;
+            case "x_dark": r.add(new Intent().setClassName("com.android.settings", "com.android.settings.display.DarkModeActivity")); r.add(new Intent("android.settings.DARK_THEME_SETTINGS")); r.add(new Intent().setClassName("com.android.settings", "com.android.settings.Settings$DarkThemeSettingsActivity")); r.add(new Intent(Settings.ACTION_DISPLAY_SETTINGS)); break;
             case "x_read": r.add(new Intent().setClassName("com.android.settings", "com.android.settings.display.ScreenPaperModeActivity")); r.add(new Intent(Settings.ACTION_DISPLAY_SETTINGS)); break;
             case "autobright": r.add(new Intent(Settings.ACTION_DISPLAY_SETTINGS)); break;
             case "lock": r.add(new Intent(Settings.ACTION_SECURITY_SETTINGS)); break;

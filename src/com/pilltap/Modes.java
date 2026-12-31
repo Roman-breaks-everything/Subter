@@ -16,6 +16,8 @@ final class Modes {
     static boolean dark(Context c) { return Look.night(c); }
     /** False when the system did not accept the change. */
     static boolean setDark(Context c, boolean on) {
+        // A theme darkened by our own mode goes light only when that mode is switched off: the setting of the system already says "light".
+        if (!on && Build.VERSION.SDK_INT >= 35 && Actions.granted(c, Actions.Need.DND) && rule(c, false)) return true;
         UiModeManager m = c.getSystemService(UiModeManager.class); int want = on ? UiModeManager.MODE_NIGHT_YES : UiModeManager.MODE_NIGHT_NO;
         try { m.setNightMode(want); if (m.getNightMode() == want) return true; } catch (RuntimeException e) { Log.w("PillTap", "dark theme refused", e); }
         return Build.VERSION.SDK_INT >= 35 && Actions.granted(c, Actions.Need.DND) && rule(c, on); // HyperOS locks the line above
@@ -37,6 +39,10 @@ final class Modes {
         } catch (RuntimeException e) { Log.w("PillTap", "dark mode rule refused", e); return false; }
     }
 
+    /** The setting exists only in HyperOS and MIUI. */
+    static boolean hasReading(Context c) {
+        try { return Settings.System.getInt(c.getContentResolver(), READING, -1) != -1; } catch (RuntimeException e) { return false; }
+    }
     static boolean reading(Context c) {
         try { return Settings.System.getInt(c.getContentResolver(), READING, 0) == 1; } catch (RuntimeException e) { return false; }
     }
