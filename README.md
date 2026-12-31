@@ -1,6 +1,6 @@
 # Subter: quick actions panel for Android and Xiaomi HyperOS
 
-Double-tap the thin bar at the bottom of the screen, and your own panel slides up over the app you are using. Music, volume, brightness and app shortcuts are right under your thumb.
+Double-tap the navigation pill (the gesture bar at the bottom of the screen), and a panel with quick settings, music and app shortcuts slides up over your app. Volume and brightness are right under your thumb.
 
 - Your look: soft, liquid or frosted glass, or your own colors. Choose the tiles, their shape and the panel height.
 - No accessibility service and no internet permission.
