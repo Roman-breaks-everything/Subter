@@ -3,6 +3,7 @@ package com.pilltap;
 import android.app.*;
 import android.content.*;
 import android.os.*;
+import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
 import com.miui.voiceassist.R;
@@ -12,10 +13,10 @@ import java.util.*;
 /** Three pages: what the double tap does, the tiles of the menu, settings. */
 public class SettingsActivity extends Activity {
     private Ui ui; private Pager pager; private final TextView[] tabs = new TextView[3]; private final LinearLayout[] pages = new LinearLayout[3];
-    private FrameLayout root; private View snack; private String language; private Draft.Bar save; private SharedPreferences draft; private OnBackInvokedCallback guard; private final Handler main = new Handler(Looper.getMainLooper());
+    private FrameLayout root; private View snack, welcome; private LinearLayout content; private String language; private Draft.Bar save; private SharedPreferences draft; private OnBackInvokedCallback guard; private final Handler main = new Handler(Looper.getMainLooper());
 
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b); ui = new Ui(this); draft = Draft.of(this); language = Lang.t(this, "ru", "en"); root = new FrameLayout(this); LinearLayout all = ui.column(); all.setClipChildren(true); root.addView(all);
+        super.onCreate(b); ui = new Ui(this); draft = Draft.of(this); language = Lang.t(this, "ru", "en"); root = new FrameLayout(this); LinearLayout all = content = ui.column(); all.setClipChildren(true); root.addView(all);
         TextView h = ui.bold("Subter", 27, ui.text); h.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), 0); h.setAccessibilityHeading(true); all.addView(h);
         LinearLayout bar = ui.row(); bar.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), 0); all.addView(bar);
         String[] names = {ui.t("Действие", "Action"), ui.t("Меню", "Menu"), ui.t("Настройки", "Settings")};
@@ -31,7 +32,7 @@ public class SettingsActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putInt("page", pager.page()); }
     /** Permissions are granted on other screens, so everything is read again on return. */
-    @Override protected void onResume() { super.onResume(); draw(); }
+    @Override protected void onResume() { super.onResume(); Strip.sync(this); draw(); }
 
     private void mark(int page) {
         if (save != null) save.setVisibility(page == 1 ? View.VISIBLE : View.GONE);
@@ -46,7 +47,25 @@ public class SettingsActivity extends Activity {
             setLayerGravity(0, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL); setLayerHeight(0, ui.dp(3)); setLayerInset(0, ui.dp(9), 0, ui.dp(9), 0); }
     }
 
-    private void draw() { for (LinearLayout p : pages) p.removeAllViews(); drawAction(pages[0]); drawTiles(pages[1]); drawSettings(pages[2]); save.refresh(); guard(); }
+    private void draw() { for (LinearLayout p : pages) p.removeAllViews(); drawAction(pages[0]); drawTiles(pages[1]); drawSettings(pages[2]); save.refresh(); guard(); welcome(); }
+
+    /** The first screen of a new install: what the double tap is for. It stays until something is chosen. */
+    private void welcome() {
+        if (welcome != null) { root.removeView(welcome); welcome = null; }
+        boolean ask = !Actions.chosen(this) || getIntent().getBooleanExtra("welcome", false); content.setImportantForAccessibility(ask ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        if (!ask) return;
+        LinearLayout l = ui.column(); l.setBackgroundColor(ui.back); l.setClickable(true); l.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(14) + ui.bottomInset);
+        TextView h = ui.bold("Subter", 27, ui.text); h.setPadding(ui.dp(6), 0, ui.dp(6), ui.dp(18)); l.addView(h);
+        TextView q = ui.bold(ui.t("Что открывать двойным тапом?", "What should the double tap open?"), 22, ui.text); q.setPadding(ui.dp(6), 0, ui.dp(6), ui.dp(6)); q.setAccessibilityHeading(true); l.addView(q);
+        TextView later = ui.hint(ui.t("Потом это можно поменять на вкладке «Действие».", "You can change this later on the Action tab.")); later.setPadding(ui.dp(6), 0, ui.dp(6), ui.dp(16)); l.addView(later);
+        ui.card(l, null).addView(ui.link(R.drawable.ic_apps, ui.t("Одно приложение или действие", "One app or action"),
+                ui.t("Открывается сразу: помощник, камера, шторка уведомлений", "Opens at once: an assistant, the camera, the notification shade"),
+                () -> Picker.show(this, false, ids -> { setDouble(ids.get(0)); ask(ids.get(0)); })));
+        ui.card(l, null).addView(ui.link(R.drawable.ic_layout_grid, ui.t("Панель с плитками", "A panel with tiles"),
+                ui.t("Выезжает снизу: приложения, переключатели, громкость и яркость", "Slides up from the bottom: apps, toggles, volume and brightness"),
+                () -> { setDouble("menu"); pager.go(1, true); }));
+        ScrollView s = new ScrollView(this); s.setVerticalScrollBarEnabled(false); s.setBackgroundColor(ui.back); s.setFillViewport(true); s.addView(l); root.addView(welcome = s, new FrameLayout.LayoutParams(-1, -1));
+    }
     /** Closing the app with unsaved changes asks first; otherwise "Back" is left to the system. */
     private void guard() {
         boolean need = Draft.dirty(this); if (need == (guard != null)) return; OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
@@ -60,12 +79,18 @@ public class SettingsActivity extends Activity {
         LinearLayout c = ui.card(l, ui.t("Двойной тап по полоске", "Double tap on the pill"));
         c.addView(ui.line(pic, Actions.title(this, now), pic == null ? ui.t("Приложение удалено, выбери другое", "The app is gone, choose another") : Actions.about(this, now),
                 ui.action(ui.t("Сменить", "Change")), () -> Picker.show(this, false, ids -> { setDouble(ids.get(0)); ask(ids.get(0)); })));
+        ui.card(l, null).addView(ui.link(R.drawable.ic_device_mobile_vibration, ui.t("Двойной тап на HyperOS 1–3", "Double tap on HyperOS 1–3"),
+                Strip.on(this) && !Settings.canDrawOverlays(this) ? ui.t("Нужно разрешение «Поверх других приложений»", "Needs the permission Display over other apps")
+                : Strip.on(this) ? ui.t("Включён, зона тапа ", "On, tap zone ") + Strip.width(this) + "×" + Strip.height(this) : Strip.unneeded(this) ? ui.t("Здесь не нужен", "Not needed here") : ui.t("Включи, если двойной тап не открывает панель", "Turn on if the double tap does not open the panel"), () -> startActivity(new Intent(this, ZoneActivity.class))));
         if (!now.equals("menu")) return;
+        if (!Settings.canDrawOverlays(this)) ui.card(l, null).addView(ui.line(ui.icon(R.drawable.ic_shield_check, ui.text, 22), ui.t("Поверх других приложений", "Display over other apps"),
+                ui.t("Нужно, чтобы панель выезжала поверх открытого приложения", "Needed for the panel to slide up over the app you are in"), ui.action(ui.t("Выдать", "Allow")),
+                () -> grant(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName())))));
         List<String> names = new ArrayList<>(); for (String id : Actions.menu(this)) names.add(Actions.title(this, id));
         ui.card(l, null).addView(ui.link(R.drawable.ic_layout_grid, ui.t("Плитки меню", "Menu tiles"),
                 names.isEmpty() ? ui.t("Пока пусто", "Empty") : String.join(", ", names), () -> pager.go(1, true)));
     }
-    private void setDouble(String id) { Actions.prefs(this).edit().putString("double", id).apply(); draw(); }
+    private void setDouble(String id) { Actions.prefs(this).edit().putString("double", id).apply(); getIntent().removeExtra("welcome"); draw(); }
     private static Look plain() { Look k = new Look(); k.reset(); k.setStyle("frost"); return k; }
 
     // --- tiles
@@ -187,8 +212,9 @@ public class SettingsActivity extends Activity {
         TextView later = ui.bold(ui.t("Позже", "Later"), 16, ui.text); later.setGravity(Gravity.CENTER); later.setMinHeight(ui.dp(52)); ui.press(later, ui.dp(16), () -> d[0].dismiss()); l.addView(later);
         d[0] = ui.sheet(ui.t("Нужно разрешение Android", "Android permission needed"), null, l, false);
     }
-    private void grant(Actions.Need n) {
-        try { startActivity(Actions.request(this, n)); } catch (ActivityNotFoundException e) { Actions.toast(this, ui.t("Такого экрана на телефоне нет", "This phone has no such screen")); }
+    private void grant(Actions.Need n) { grant(Actions.request(this, n)); }
+    private void grant(Intent screen) {
+        try { startActivity(screen); } catch (ActivityNotFoundException e) { Actions.toast(this, ui.t("Такого экрана на телефоне нет", "This phone has no such screen")); }
     }
 
     private View designLine() {

@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The package name and VoiceService class name are the ones the HyperOS launcher calls. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.miui.voiceassist" android:versionCode="700000012" android:versionName="3.9-subter">
+    package="com.miui.voiceassist" android:versionCode="700000014" android:versionName="3.10-beta2-subter">
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+    <!-- The Clock of HyperOS opens its timers only for apps with this permission. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
@@ -17,6 +21,8 @@
         android:allowBackup="false" android:theme="@style/App">
         <meta-data android:name="ShortcutKeyWakeUpVersion" android:value="6" />
         <meta-data android:name="HomeShortcutKeyWakeUpVersion" android:value="6" />
+        <!-- The launcher of HyperOS 2 starts the assistant from the pill only when it says so. -->
+        <meta-data android:name="xiaoai.supportGestureLineWakeUp" android:value="true" />
         <service android:name="com.xiaomi.voiceassistant.VoiceService" android:exported="true"
             android:foregroundServiceType="shortService">
             <intent-filter>
@@ -27,6 +33,24 @@
         <provider android:name="com.miui.voiceassist.contentprovider.GlobalContentProvider"
             android:authorities="com.miui.voiceassist.contentprovider.GlobalContentProvider" android:exported="true" />
         <activity android:name="com.pilltap.SettingsActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- The double tap for HyperOS 1 to 3, off until it is switched on in the settings. -->
+        <service android:name="com.pilltap.Strip" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps an invisible window under the navigation pill that waits for a double tap" />
+        </service>
+        <receiver android:name="com.pilltap.Strip$Boot" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <activity android:name="com.pilltap.ZoneActivity" android:exported="false" />
+        <activity android:name="com.pilltap.PanelActivity" android:exported="true" android:enabled="false" android:label="@string/panel_name"
+            android:theme="@style/Sheet" android:excludeFromRecents="true" android:taskAffinity="" android:noHistory="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

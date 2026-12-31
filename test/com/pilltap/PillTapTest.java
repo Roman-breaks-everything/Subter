@@ -27,7 +27,7 @@ public class PillTapTest {
     Application app;
 
     @Before public void setUp() {
-        app = RuntimeEnvironment.getApplication(); Actions.prefs(app).edit().putString("lang", "ru").commit(); blocks(false); Menu.live = null; Menu.closed = 0;
+        app = RuntimeEnvironment.getApplication(); Actions.prefs(app).edit().putString("lang", "ru").putString("double", "app:" + CLAUDE).commit(); blocks(false); Menu.live = null; Menu.closed = 0; Overlay.hinted = false;
         installApp(CLAUDE); installApp("com.a"); installApp("com.b"); installHome("com.home");
     }
 
@@ -51,7 +51,7 @@ public class PillTapTest {
     static Intent gesture(String type) { return new Intent(Intent.ACTION_ASSIST).putExtra("triggerType", type); }
 
     // --- the launcher side
-    @Test public void doubleTapOpensClaudeByDefault() {
+    @Test public void doubleTapOpensTheChosenApp() {
         tap(gesture("NavDoubleClick")); assertEquals(CLAUDE, started().getComponent().getPackageName());
     }
     @Test public void doubleTapRecognisedByStartKeyOnly() {
@@ -526,5 +526,217 @@ public class PillTapTest {
                 assertFalse(ids.get(i) + " " + granted + ": " + t, t != null && t.startsWith("Не получилось"));
             }
         }
+    }
+
+    // --- the double tap on HyperOS 1 to 3
+    @Test public void twoTapsInARowAreADouble() {
+        Strip.Taps t = new Strip.Taps(); assertFalse(t.tap(1000, 5, 5, 100)); assertTrue(t.tap(1200, 5, 5, 100)); assertFalse("the third starts anew", t.tap(1300, 5, 5, 100));
+    }
+    @Test public void slowOrBrokenTapsAreNot() {
+        Strip.Taps t = new Strip.Taps(); assertFalse(t.tap(1000, 5, 5, 100)); assertFalse(t.tap(1000 + Strip.Taps.GAP + 1, 5, 5, 100)); t.other(); assertFalse(t.tap(1600, 5, 5, 100));
+    }
+    /** A phone with the pill hidden sent every tap to the zone: one tap alone must never count. */
+    @Test public void oneTapIsNeverADouble() { Strip.Taps t = new Strip.Taps(); for (int i = 0; i < 5; i++) assertFalse(t.tap(1000 + i * 3000, 5, 5, 100)); }
+    @Test public void zoneSaysWhenItTakesTouchesFromApps() {
+        assertFalse(Strip.on(app)); assertEquals(25, Strip.height(app)); assertFalse(Strip.overApps(app));
+        Strip.height(app, 20); Strip.lift(app, 10); assertTrue(Strip.overApps(app)); Strip.reset(app); assertEquals(25, Strip.height(app)); assertEquals(0, Strip.lift(app));
+        Settings.Global.putInt(app.getContentResolver(), "hide_gesture_line", 1); assertEquals(25, Strip.height(app)); assertTrue("without the pill there is no window of the launcher above", Strip.overApps(app));
+    }
+    /** "Save" on the menu page used to switch the zone off and reset its size. */
+    @Test public void savingTheMenuKeepsTheZone() {
+        Draft.of(app); ShadowSettings.setCanDrawOverlays(true); Strip.on(app, true); Strip.width(app, 300); Strip.height(app, 12);
+        List<String> m = Actions.menu(Draft.of(app)); Collections.reverse(m); Actions.saveMenu(Draft.of(app), m); Draft.save(app);
+        assertTrue(Strip.on(app)); assertEquals(300, Strip.width(app)); assertEquals(12, Strip.height(app)); assertEquals(m, Actions.menu(app));
+        Draft.drop(app); assertTrue(Strip.on(app)); assertEquals(300, Strip.width(app));
+    }
+    @Test public void clockMayBeAskedForTimers() throws Exception {
+        assertTrue(Arrays.asList(app.getPackageManager().getPackageInfo(app.getPackageName(), PackageManager.GET_PERMISSIONS).requestedPermissions).contains("com.android.alarm.permission.SET_ALARM"));
+    }
+    @Test public void stripRunsOnlyWhenOnAndAllowed() {
+        ShadowSettings.setCanDrawOverlays(false); Strip.on(app, true); assertNull(shadowOf(app).getNextStartedService());
+        ShadowSettings.setCanDrawOverlays(true); Strip.sync(app); assertEquals(Strip.class.getName(), shadowOf(app).getNextStartedService().getComponent().getClassName());
+        Strip.on(app, false); assertNotNull(shadowOf(app).getNextStoppedService());
+    }
+    @Test public void stripScreenAndReportOpen() {
+        Strip.on(app, true); Robolectric.buildActivity(ZoneActivity.class).setup().pause(); assertTrue(Report.text(app).contains("Strip: on"));
+    }
+    /** The same steps as the launcher of HyperOS 2 takes over this file. */
+    @Test public void launcherOfHyperOs2CanReadTheGestureTarget() throws Exception {
+        android.content.res.Resources r = app.getResources(); int id = r.getIdentifier("entity_config", "xml", app.getPackageName()); assertTrue(id != 0);
+        android.content.res.XmlResourceParser p = r.getXml(id); int found = 0;
+        for (int e = p.getEventType(); e != 1; e = p.next()) {
+            if (e != 2 || !p.getName().equals("entity")) continue;
+            assertEquals("VoiceAssistant", p.getAttributeValue(null, "entityType")); assertEquals("NavDoubleClick", p.getAttributeValue(null, "triggerType")); assertEquals("all", p.getAttributeValue(null, "regionType")); assertEquals("Service", p.getAttributeValue(null, "launchType"));
+            assertTrue(r.getIdentifier(p.getAttributeValue(null, "title"), "string", app.getPackageName()) != 0);
+            p.next(); assertEquals("launchParams", p.getName());
+            assertEquals(app.getPackageName(), p.getAttributeValue(null, "packageName")); assertEquals(VoiceService.class.getName(), p.getAttributeValue(null, "className")); assertEquals(Intent.ACTION_ASSIST, p.getAttributeValue(null, "actionName")); found++;
+        }
+        assertEquals(1, found);
+        assertTrue(app.getPackageManager().getApplicationInfo(app.getPackageName(), PackageManager.GET_META_DATA).metaData.getBoolean("xiaoai.supportGestureLineWakeUp"));
+    }
+    /** What that launcher sends: another spelling of the key than HyperOS 4 has. */
+    @Test public void doubleTapOfHyperOs2IsRecognised() {
+        tap(new Intent(Intent.ACTION_ASSIST).putExtra("triggerType", "NavDoubleClick").putExtra("triggerFrom", "MiuiHome").putExtra("voice_assist_start_from_key", "double_click_fullscreen_gesture_line"));
+        assertEquals(CLAUDE, started().getComponent().getPackageName());
+    }
+    @Test public void doubleTapOfHyperOs2IsRecognisedByItsKeyAlone() {
+        tap(new Intent().putExtra("voice_assist_start_from_key", "double_click_fullscreen_gesture_line")); assertEquals(CLAUDE, started().getComponent().getPackageName());
+    }
+    @Test public void panelIconIsHiddenUntilAskedFor() { assertFalse(PanelActivity.on(app)); PanelActivity.on(app, true); assertTrue(PanelActivity.on(app)); }
+    @Test public void withoutTheNewGlassThePanelIsFrosted() {
+        Look k = new Look(); k.reset(); assertEquals("hyper", k.style); assertEquals("frost", k.fit().style); k.setStyle("solid"); assertEquals("solid", k.fit().style);
+    }
+
+    // --- the checklist of 30.12.26: the first choice, the zone as a window, its screen, the report
+    View content(Activity a) { return a.findViewById(android.R.id.content); }
+    /** Whether some text on the screen begins so, clickable or not. */
+    boolean shows(Activity a, String start) { for (String t : texts(content(a))) if (t.startsWith(start)) return true; return false; }
+    SettingsActivity fresh() { Actions.prefs(app).edit().remove("double").commit(); return settings(); }
+    ZoneActivity zone() { return Robolectric.buildActivity(ZoneActivity.class).setup().visible().get(); }
+    Strip strip() { ShadowSettings.setCanDrawOverlays(true); Strip.on(app, true); return Robolectric.buildService(Strip.class).create().startCommand(0, 1).get(); }
+    static void pass(long ms) { ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(ms)); }
+    /** A finger goes down at x, stays for the given time and comes up moved by dx. */
+    void touch(Strip s, float x, float dx, long hold) {
+        long t = android.os.SystemClock.uptimeMillis(); s.view.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, 5, 0)); pass(hold);
+        s.view.dispatchTouchEvent(MotionEvent.obtain(t, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x + dx, 5, 0));
+    }
+    /** Whether the action of the double tap, an app here, was started since the last question. */
+    boolean fired() { ShadowLooper.idleMainLooper(); boolean any = false; while (started() != null) any = true; return any; }
+
+    @Test public void aNewInstallAsksWhatTheDoubleTapIsFor() {
+        SettingsActivity a = fresh(); assertTrue(texts(content(a)).toString(), texts(content(a)).contains("Что открывать двойным тапом?"));
+        assertNull("nothing is chosen for the user", Actions.prefs(app).getString("double", null));
+    }
+    @Test public void choosingThePanelLeadsToItsTiles() {
+        SettingsActivity a = fresh(); press(content(a), "Панель с плитками"); assertEquals("menu", Actions.prefs(app).getString("double", null));
+        assertFalse(texts(content(a)).contains("Что открывать двойным тапом?")); assertTrue(find(content(a), "Меню").isSelected());
+    }
+    @Test public void choosingOneActionOpensThePickerAndKeepsAskingUntilPicked() {
+        SettingsActivity a = fresh(); press(content(a), "Одно приложение или действие"); assertNotNull(ShadowDialog.getLatestDialog()); assertTrue(ShadowDialog.getLatestDialog().isShowing());
+        assertFalse(Actions.chosen(app)); assertTrue(texts(content(a)).contains("Что открывать двойным тапом?"));
+    }
+    @Test public void whoHasChosenIsNotAskedAgain() { assertFalse(texts(content(settings())).contains("Что открывать двойным тапом?")); }
+    /** Case 27. */
+    @Test public void beforeAnyChoiceTheDoubleTapOpensThePanel() {
+        Actions.prefs(app).edit().remove("double").commit(); tap(gesture("NavDoubleClick")); assertEquals(MenuActivity.class.getName(), started().getComponent().getClassName());
+    }
+
+    /** The system starts the app by the gesture before anyone opened it: with no permission nothing may show, so it says where to go. */
+    @Test public void aDoubleTapThatCannotShowThePanelSaysWhereToGo() {
+        Actions.prefs(app).edit().remove("double").commit(); ShadowSettings.setCanDrawOverlays(false); ShadowToast.reset();
+        tap(gesture("NavDoubleClick")); assertEquals("Открой Subter, чтобы закончить настройку", ShadowToast.getTextOfLatestToast());
+        ShadowToast.reset(); tap(gesture("NavDoubleClick")); assertNull("said once", ShadowToast.getTextOfLatestToast());
+    }
+    @Test public void withThePermissionNothingIsSaid() { ShadowToast.reset(); overlay("home"); assertNull(ShadowToast.getTextOfLatestToast()); }
+    @Test public void thePanelAsksForItsWindowOnTheFirstTab() {
+        Actions.prefs(app).edit().putString("double", "menu").commit(); ShadowSettings.setCanDrawOverlays(false); SettingsActivity a = settings(); while (started() != null) { }
+        press(content(a), "Поверх других приложений"); Intent i = started(); assertEquals(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, i.getAction()); assertEquals("package:" + app.getPackageName(), i.getDataString());
+        ShadowSettings.setCanDrawOverlays(true); assertNull(find(content(settings()), "Поверх других приложений"));
+    }
+    /** Case 59. */
+    @Test public void twoLongPressesAreNotADoubleTap() { Strip s = strip(); fired(); touch(s, 50, 0, 400); pass(50); touch(s, 50, 0, 400); assertFalse(fired()); assertTrue(Report.text(app).contains("not a tap")); }
+    /** Case 60: density is 1 here, so pixels are dp. */
+    @Test public void aFingerMaySlipALittle() {
+        Strip s = strip(); fired(); touch(s, 50, 10, 60); pass(120); touch(s, 50, 10, 60); assertTrue(fired());
+        pass(1000); touch(s, 50, 20, 60); pass(120); touch(s, 50, 20, 60); assertFalse(fired());
+    }
+    /** Case 61. */
+    @Test public void aSwipeBetweenTwoTapsBreaksTheDouble() { Strip s = strip(); fired(); touch(s, 50, 0, 60); pass(60); touch(s, 50, 40, 60); pass(60); touch(s, 50, 0, 60); assertFalse(fired()); }
+    /** Case 62: Android lets the two taps of a double tap be 100dp apart. */
+    @Test public void tapsAtTheTwoEndsOfTheZoneAreNotADouble() {
+        Strip s = strip(); fired(); touch(s, 10, 0, 60); pass(120); touch(s, 300, 0, 60); assertFalse(fired());
+        pass(120); touch(s, 310, 0, 60); assertTrue("the far tap was the first of a new pair", fired());
+    }
+    @Test public void aDoubleTapInTheZoneRunsTheActionOnce() { Strip s = strip(); fired(); touch(s, 50, 0, 60); pass(150); touch(s, 50, 0, 60); ShadowLooper.idleMainLooper(); assertEquals(CLAUDE, started().getComponent().getPackageName()); assertNull(started()); }
+    /** Case 63. */
+    @Test public void aThirdQuickTapLeavesThePanelOpen() {
+        ShadowSettings.setCanDrawOverlays(true); Actions.prefs(app).edit().putString("menu", "home").commit(); Actions.run(app, "menu"); Menu m = Menu.live; assertNotNull(m);
+        m.root.performClick(); assertFalse("a tap right after opening is the tail of the gesture", m.leaving);
+        pass(450); m.root.performClick(); assertTrue("later a tap outside closes it as before", m.leaving);
+    }
+    /** Cases 65 and 66: the window is kept sideways, asleep, and wakes with the same size. */
+    @Test public void sidewaysTheZoneSleepsAndComesBackAsItWas() {
+        Strip.width(app, 300); Strip.height(app, 12); Strip s = strip(); View window = s.view; assertTrue(Strip.running()); assertEquals(300, s.at.width); assertEquals(12, s.at.height);
+        RuntimeEnvironment.setQualifiers("+land"); s.onConfigurationChanged(app.getResources().getConfiguration()); assertFalse(Strip.running()); assertTrue((s.at.flags & WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0);
+        RuntimeEnvironment.setQualifiers("+port"); s.onConfigurationChanged(app.getResources().getConfiguration()); assertTrue(Strip.running()); assertSame("the same window, so it stays under an open panel", window, s.view);
+        assertEquals(300, s.at.width); assertEquals(12, s.at.height); assertEquals(0, s.at.flags & WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+    }
+    /** Case 72: found on the phone, two quick taps on the space bar opened the panel. */
+    @Test public void theZoneLiesUnderTheKeyboard() {
+        int both = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM; assertEquals(both, strip().at.flags & both);
+    }
+    /** Case 78. */
+    @Test public void brokenSizesOfTheZoneAreBroughtIntoBounds() {
+        Actions.prefs(app).edit().putInt("stripWidth", 99999).putInt("stripHeight", -5).putInt("stripLift", 1000).commit();
+        assertEquals(400, Strip.width(app)); assertEquals(12, Strip.height(app)); assertEquals(60, Strip.lift(app)); strip(); assertTrue(Strip.running());
+    }
+    /** Case 79. */
+    @Config(qualifiers = "w360dp-h640dp-port-mdpi") @Test public void theZoneIsNeverWiderThanTheScreen() { Strip.width(app, 400); assertEquals(360, strip().at.width); }
+
+    /** Case 22. */
+    @Test public void withThePillHiddenTheGestureOfTheSystemIsNotCountedOn() {
+        Settings.Secure.putString(app.getContentResolver(), "NavDoubleClick", "VoiceAssistant"); assertTrue(Strip.unneeded(app)); assertTrue(texts(content(settings())).contains("Здесь не нужен"));
+        Settings.Global.putInt(app.getContentResolver(), "hide_gesture_line", 1); assertFalse(Strip.unneeded(app)); assertTrue(Strip.silenced(app));
+        assertFalse(texts(content(settings())).contains("Здесь не нужен")); assertTrue(shows(zone(), "Полоска скрыта, и HyperOS двойной тап не передаёт"));
+    }
+    /** Cases 67 and 68. */
+    @Test public void withoutThePermissionTheZoneSaysSoAndLeadsToIt() {
+        ShadowSettings.setCanDrawOverlays(false); Strip.on(app, true); List<String> t = texts(content(settings())); assertTrue(t.toString(), t.contains("Нужно разрешение «Поверх других приложений»"));
+        for (String x : t) assertFalse(x, x.startsWith("Включён, зона тапа"));
+        ZoneActivity z = zone(); assertTrue(shows(z, "Без этого разрешения зоны не будет")); assertFalse("nothing is painted without the window", shows(z, "Пока открыт этот экран")); while (started() != null) { }
+        press(content(z), "Поверх других приложений"); Intent i = started(); assertEquals(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, i.getAction()); assertEquals("package:" + app.getPackageName(), i.getDataString());
+    }
+    /** Case 100. */
+    @Config(qualifiers = "land") @Test public void sidewaysTheScreenDoesNotPromiseABlueZone() {
+        ShadowSettings.setCanDrawOverlays(true); Strip.on(app, true); ZoneActivity z = zone(); assertFalse(shows(z, "Пока открыт этот экран")); assertTrue(shows(z, "В горизонтальном положении зона не работает"));
+    }
+    /** Case 85. */
+    @Test public void theHintNamesTheIconAsTheLauncherDoes() {
+        Actions.prefs(app).edit().putString("lang", "ru").commit(); assertTrue(shows(zone(), "Появится значок «" + app.getString(com.miui.voiceassist.R.string.panel_name) + "»"));
+    }
+    /** Case 98. */
+    @Test public void zoneScreenKeepsTouchTargetsAndTextSizes() {
+        ShadowSettings.setCanDrawOverlays(true); Strip.on(app, true); ZoneActivity z = zone(); float d = app.getResources().getDisplayMetrics().density, sp = app.getResources().getDisplayMetrics().scaledDensity; int[] seen = {0};
+        java.util.function.Consumer<View>[] walk = new java.util.function.Consumer[1];
+        walk[0] = v -> {
+            if (v.getVisibility() != View.VISIBLE) return;
+            if (v.isClickable()) { seen[0]++; assertTrue(v + " " + v.getWidth() + "x" + v.getHeight(), v.getHeight() >= 48 * d - 1 && v.getWidth() >= 48 * d - 1); }
+            if (v instanceof TextView && ((TextView) v).length() > 0) assertTrue(((TextView) v).getText() + " " + ((TextView) v).getTextSize(), ((TextView) v).getTextSize() >= 12 * sp - .01f);
+            if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) walk[0].accept(((ViewGroup) v).getChildAt(i));
+        };
+        walk[0].accept(content(z)); assertTrue("the rows were really measured: " + seen[0], seen[0] >= 6);
+        assertEquals("Включено", String.valueOf(find(content(z), "Ловить двойной тап по полоске").getStateDescription())); assertEquals("Выключено", String.valueOf(find(content(z), "Отдельный значок панели").getStateDescription()));
+    }
+    /** Case 99. */
+    @Test public void zoneScreenInEnglishHasNoRussian() {
+        Actions.prefs(app).edit().putString("lang", "en").commit(); ShadowSettings.setCanDrawOverlays(false); Strip.on(app, true);
+        for (String x : texts(content(zone()))) assertFalse(x, x.matches(".*[А-Яа-яЁё].*"));
+        ShadowSettings.setCanDrawOverlays(true); Settings.Global.putInt(app.getContentResolver(), "hide_gesture_line", 1); Settings.Secure.putString(app.getContentResolver(), "NavDoubleClick", "VoiceAssistant");
+        for (String x : texts(content(zone()))) assertFalse(x, x.matches(".*[А-Яа-яЁё].*"));
+    }
+
+    /** Case 80: a draft left by beta 1 holds its own stale copy of the zone settings. */
+    @Test public void aDraftFromBetaOneDoesNotResetTheZone() {
+        ShadowSettings.setCanDrawOverlays(true); Strip.on(app, true); Strip.width(app, 300); Strip.height(app, 12);
+        Draft.of(app).edit().putBoolean("strip", false).putInt("stripWidth", 160).putInt("stripHeight", 25).commit();
+        List<String> m = Actions.menu(Draft.of(app)); Collections.reverse(m); Actions.saveMenu(Draft.of(app), m); Draft.save(app);
+        assertTrue(Strip.on(app)); assertEquals(300, Strip.width(app)); assertEquals(12, Strip.height(app)); assertEquals(m, Actions.menu(app));
+    }
+    /** Case 81. */
+    @Test public void changingTheZoneDoesNotAskToSaveTheMenu() { Draft.drop(app); assertFalse(Draft.dirty(app)); Strip.width(app, 300); Strip.height(app, 40); Strip.lift(app, 10); assertFalse(Draft.dirty(app)); }
+    /** Case 82. */
+    @Test public void reportKeepsItsHeadAndTheLastSixtyEvents() {
+        for (int i = 1; i <= 100; i++) Report.note("event " + i + "."); String r = Report.text(app);
+        assertTrue(r.startsWith("Subter ")); assertTrue(r.contains("\nStrip: ")); assertTrue(r.contains("event 100.")); assertTrue(r.contains("event 41.")); assertFalse(r.contains("event 40."));
+    }
+    /** Case 83. */
+    @Test public void reportDoesNotNameTheChosenApp() {
+        Actions.prefs(app).edit().putString("double", "app:com.b").commit(); Strip s = strip(); touch(s, 50, 0, 60); pass(150); touch(s, 50, 0, 60); fired();
+        String r = Report.text(app); assertTrue(r.contains("Double tap does: an app")); assertFalse(r, r.contains("com.b"));
+    }
+    /** Case 95. */
+    @Test public void frostedInsteadOfGlassDoesNotRewriteTheChoice() {
+        Actions.prefs(app).edit().putString("style", "liquid").commit(); assertEquals("frost", Look.of(app).fit().style); openMenu("play"); assertEquals("liquid", Look.of(app).style);
+        Draft.drop(app); Look k = Look.of(Draft.of(app)); k.shape = "square"; k.save(Draft.of(app)); Draft.save(app); assertEquals("liquid", Look.of(app).style); assertEquals("square", Look.of(app).shape);
     }
 }

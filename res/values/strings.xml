@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">Subter</string>
+    <string name="panel_name">Subter panel</string>
+    <string name="nav_double_title">Subter</string>
     <style name="App" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>

@@ -34,7 +34,7 @@ public class DesignActivity extends Activity {
     private void sample() {
         List<String> ids = Actions.menu(draft); if (ids.isEmpty()) ids = Arrays.asList("play", "home", "shade", "camera");
         sample.removeAllViews(); sample.setBackground(new Rings(dark, ui.dp(22)));
-        sample.addView(shown = new Panel(this, look, dark, ids.subList(0, Math.min(Panel.columns(this), ids.size())), false, id -> { }, null, null), new FrameLayout.LayoutParams(-1, -2));
+        sample.addView(shown = new Panel(this, Look.of(draft).fit(), dark, ids.subList(0, Math.min(Panel.columns(this), ids.size())), false, id -> { }, null, null), new FrameLayout.LayoutParams(-1, -2));
     }
     private void play() { Panel p = shown; p.post(() -> Motion.in(p, look, sample.getHeight() - p.getTop())); }
     private void change(Runnable r) { r.run(); look.save(draft); draw(); bar.refresh(); }
@@ -52,6 +52,7 @@ public class DesignActivity extends Activity {
             LinearLayout.LayoutParams p = Ui.fill(); p.setMargins(ui.dp(3), ui.dp(3), ui.dp(3), ui.dp(3)); row.addView(v, p);
         }
         if (n % 2 == 1) row.addView(new Space(this), Ui.fill());
+        if (look.glass() && !Glass.supported()) c.addView(ui.hint(ui.t("Мягкое и жидкое стекло есть только в HyperOS 4. Здесь панель будет матовой.", "Soft and liquid glass exist only in HyperOS 4. Here the panel will be frosted.")));
         if (!look.solid()) c.addView(ui.slider(ui.t("Прозрачность", "Transparency"), "%", 100, 5, look.transparency, v -> slide(() -> look.transparency = v)));
         else {
             View strength = ui.slider(ui.t("Плотность цвета", "Colour strength"), "%", 100, 5, look.tintShare, v -> slide(() -> look.tintShare = v)), whole = ui.slider(ui.t("Непрозрачность всей панели", "Opacity of the whole panel"), "%", 20, 100, 5, look.opacity, v -> slide(() -> look.opacity = v));
