@@ -1,15 +1,14 @@
 # Subter: quick actions panel for Xiaomi HyperOS
 
-Double-tap the navigation pill (the gesture bar at the bottom of the screen) and a panel with shortcuts, media controls and quick settings slides up over any app. Or make the double tap launch an app of your choice.
+Double-tap the thin bar at the bottom of the screen, and your own panel slides up over the app you are using. Music, volume, brightness and app shortcuts are right under your thumb.
 
-**[Download the APK](https://github.com/Roman-breaks-everything/Subter/releases/latest)** · Android 14 or newer · works on HyperOS 4, [beta](#older-hyperos-beta) for HyperOS 1 and 2, not tested on HyperOS 3
+- Your look: soft, liquid or frosted glass, or your own colors. Choose the tiles, their shape and the panel height.
+- No accessibility service and no internet permission.
+- Each permission is requested only when you add something that needs it.
+
+**[Download the APK](https://github.com/Roman-breaks-everything/Subter/releases/latest)** · Android 14 or newer · works on HyperOS 4, [beta](#older-hyperos-beta) for HyperOS 1 and 2, not tested on HyperOS 3 · free, open source · English and Russian
 
 **Before you install:** if Xiaomi's voice assistant is already on your phone, Subter can't be installed. [Why](#compatibility)
-
-- No accessibility service
-- No internet permission
-- No dependencies, 220 KB
-- English and Russian
 
 ![Double-tap the pill, the panel slides up over the app](screenshots/how.png)
 
