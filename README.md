@@ -1,4 +1,4 @@
-# Subter: quick actions panel for Xiaomi HyperOS
+# Subter: quick actions panel for Android and Xiaomi HyperOS
 
 Double-tap the thin bar at the bottom of the screen, and your own panel slides up over the app you are using. Music, volume, brightness and app shortcuts are right under your thumb.
 
@@ -18,12 +18,15 @@ Double-tap the thin bar at the bottom of the screen, and your own panel slides u
 
 ## Compatibility
 
-| HyperOS | Status |
+| System | Status |
 |---|---|
-| 4 | Works. Tested on a Xiaomi 14 Ultra (Android 17, EEA). |
-| 1 | Works with a [tap zone](#hyperos-1). Tested on a Xiaomi 14 (HyperOS 1.0.14, Android 14, EEA). |
-| 2 | Not tested. [How it should work](#hyperos-2). |
-| 3 | Not tested. |
+| HyperOS 4 | Works. Tested on a Xiaomi 14 Ultra (Android 17, EEA). |
+| HyperOS 1 | Works with a [tap zone](#hyperos-1). Tested on a Xiaomi 14 (HyperOS 1.0.14, Android 14, EEA). |
+| HyperOS 2 | Not tested. [How it should work](#hyperos-2). |
+| HyperOS 3 | Not tested. |
+| Other Android phones | Works with a [tap zone](#hyperos-1). Tested only in an emulator (plain Android 16). |
+
+Using another phone? [Tell me how it works](https://github.com/Roman-breaks-everything/Subter/issues).
 
 Subter installs as `com.miui.voiceassist`, because HyperOS only sends the double tap to that package. It is not a Xiaomi app. If Xiaomi's voice assistant is already on your phone, Subter can't be installed.
 
