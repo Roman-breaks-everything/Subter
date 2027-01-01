@@ -8,6 +8,15 @@ import android.widget.*;
 public class ChangesActivity extends Activity {
     /** Version, date, then pairs of lines: Russian, English. Order inside a version: what to do, what is gone or moved, what is new, what no longer breaks. */
     static final String[][] NOTES = {
+        {"3.12", "02.01.2027",
+            "«Системный монитор» и Tempus теперь карточки со списком: название слева, число справа.",
+            "“System monitor” and Tempus are now cards with a list: the name on the left, the number on the right.",
+            "В схеме «Крупные» монитор становится большим блоком, Tempus — широким. При смене схемы они переезжают сами.",
+            "In the Large scheme the monitor becomes the large block and Tempus a wide one. They move when you change the scheme.",
+            "Оба можно поставить и плиткой: «Добавить» → «Сведения».",
+            "Both can also be added as a tile: Add → Readings.",
+            "Весь текст панели одного размера: названия обычным, числа и заголовки жирным.",
+            "All text in the panel is one size: names plain, numbers and titles bold."},
         {"3.11", "02.01.2027",
             "Плитки трёх размеров: обычная, широкая и большая. Готовые схемы — в «Меню» → «Схема».",
             "Tiles come in three sizes: ordinary, wide and large. Ready layouts are in Menu → Scheme.",

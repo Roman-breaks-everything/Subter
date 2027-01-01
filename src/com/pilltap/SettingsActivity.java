@@ -122,7 +122,7 @@ public class SettingsActivity extends Activity {
         LinearLayout lay = ui.card(l, ui.t("Расположение", "Layout"));
         lay.addView(ui.link(R.drawable.ic_layout_grid, ui.t("Схема", "Scheme"), ui.t("Сетка, блоки или крупные плитки", "Grid, blocks or large tiles"), () -> ui.radio(ui.t("Схема расположения", "Layout scheme"),
                 new String[]{"grid", "blocks", "large"}, new String[]{ui.t("Сетка: все плитки обычные", "Grid: all tiles ordinary"), ui.t("Блоки: две широкие, потом четыре обычные", "Blocks: two wide, then four ordinary"), ui.t("Крупные: большая и две широкие, остальные обычные", "Large: one large and two wide, the rest ordinary")},
-                "", x -> { Actions.scheme(draft, x); draw(); })));
+                "", x -> { Actions.scheme(this, draft, x); draw(); })));
         drawOrder(ui.card(l, ui.t("Порядок в панели", "Order in the panel")));
         drawBlocks(ui.card(l, ui.t("Рядом с плитками", "Next to the tiles")));
         ui.card(l, null).addView(designLine());
@@ -228,7 +228,8 @@ public class SettingsActivity extends Activity {
             l.addView(ui.link(R.drawable.ic_palette, ui.t("Значок", "Icon"), names[Math.max(0, Arrays.asList(ids).indexOf(now))], () -> { d[0].dismiss();
                 ui.radio(ui.t("Значок", "Icon"), ids, names, now, x -> { if (x.isEmpty()) k.own.remove(pkg); else k.own.put(pkg, x); k.save(draft); draw(); }); }));
         }
-        { String[] ids = {"1", "2", "4"}, names = {ui.t("Обычная", "Ordinary"), ui.t("Широкая: значок и название в строку", "Wide: icon and name in a row"), ui.t("Большая: два на два", "Large: two by two")}; String now = String.valueOf(Actions.sizes(draft).getOrDefault(id, 1));
+        { boolean list = Actions.shows(id); // a list of readings does not fit an ordinary tile
+            String[] ids = list ? new String[]{"2", "4"} : new String[]{"1", "2", "4"}, names = list ? new String[]{ui.t("Широкая: две строки", "Wide: two lines"), ui.t("Большая: четыре строки", "Large: four lines")} : new String[]{ui.t("Обычная", "Ordinary"), ui.t("Широкая: значок и название в строку", "Wide: icon and name in a row"), ui.t("Большая: два на два", "Large: two by two")}; String now = String.valueOf(Actions.sizes(draft).getOrDefault(id, 1));
             l.addView(ui.link(R.drawable.ic_layout_grid, ui.t("Размер", "Size"), names[Math.max(0, Arrays.asList(ids).indexOf(now))], () -> { d[0].dismiss();
                 ui.radio(ui.t("Размер плитки", "Tile size"), ids, names, now, x -> { Actions.setSize(draft, id, Integer.parseInt(x)); draw(); }); })); }
         if (i > 0) l.addView(ui.line(ui.icon(R.drawable.ic_arrow_left, ui.text, 22), ui.t("Подвинуть назад", "Move back"), null, null, () -> { d[0].dismiss(); Collections.swap(m, i, i - 1); save(m); tileSheet(id); }));

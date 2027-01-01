@@ -71,6 +71,10 @@ final class Actions {
                 "Открывает настройки: подключить наушники, колонку, часы", "Opens settings to connect headphones, a speaker or a watch");
         add("camera", R.drawable.ic_camera, Need.NONE, "Камера", "Camera",
                 "Запускает камеру в режиме фото", "Starts the camera in photo mode");
+        add("monitor", R.drawable.ic_cpu, Need.NONE, "Системный монитор", "System monitor",
+                "Показывает загрузку и температуру процессора, память и хранилище", "Shows processor load and temperature, memory and storage");
+        add("tempus", R.drawable.ic_hourglass, Need.NONE, "Tempus", "Tempus",
+                "Показывает, сколько времени осталось в группах Tempus, и открывает его", "Shows the time left in the groups of Tempus and opens it");
         add("timer", R.drawable.ic_hourglass, Need.NONE, "Таймеры", "Timers",
                 "Открывает таймеры в приложении «Часы»", "Opens timers in the Clock app");
         add("keyboard", R.drawable.ic_keyboard, Need.NONE, "Выбор клавиатуры", "Keyboard picker",
@@ -85,7 +89,10 @@ final class Actions {
             {"Музыка и звук", "Music and sound", "play", "next", "back", "volume", "silent", "dnd"},
             {"Экран", "Screen", "rotate", "autobright", "lock"},
             {"Связь", "Connections", "net", "bt"},
-            {"Инструменты", "Tools", "camera", "timer", "keyboard", "assist"}};
+            {"Инструменты", "Tools", "camera", "timer", "keyboard", "assist"},
+            {"Сведения", "Readings", "monitor", "tempus"}};
+    /** Tiles that show something; "monitor" does nothing when tapped. */
+    static boolean shows(String id) { return id.equals("monitor") || id.equals("tempus"); }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("p", Context.MODE_PRIVATE); }
 
@@ -140,6 +147,7 @@ final class Actions {
     static Map<String, Integer> sizes(SharedPreferences p) {
         Map<String, Integer> r = new HashMap<>();
         for (String s : p.getString("sizes", "").split(";")) { int i = s.lastIndexOf('='); if (i > 0) try { int n = Integer.parseInt(s.substring(i + 1)); if (n == 2 || n == 4) r.put(s.substring(0, i), n); } catch (NumberFormatException e) { /* a broken entry is an ordinary tile */ } }
+        for (String id : menu(p)) if (shows(id) && !r.containsKey(id)) r.put(id, 2); // a list of readings needs at least a wide tile
         return r;
     }
     static void setSize(SharedPreferences p, String id, int size) {
@@ -148,13 +156,23 @@ final class Actions {
         p.edit().putString("sizes", s.toString()).apply();
     }
     /** Ready layouts: all ordinary; two wide and four ordinary in turn; one large with two wide beside it, the rest ordinary. */
-    static void scheme(SharedPreferences p, String name) {
-        List<String> m = menu(p); StringBuilder s = new StringBuilder();
+    static void scheme(Context c, SharedPreferences p, String name) {
+        List<String> m = menu(p); SharedPreferences.Editor e = p.edit();
+        // The monitor and Tempus are cards across the panel in the grid, and the large and the wide block among the large tiles.
+        boolean large = name.equals("large"), tempus = Limits.installed(c);
+        if (large) {
+            if (Blocks.Kind.TEMPUS.on(p) && tempus || m.contains("tempus")) { m.remove("tempus"); m.add(0, "tempus"); e.putBoolean("block_TEMPUS", false); }
+            if (Blocks.Kind.STATUS.on(p) || m.contains("monitor")) { m.remove("monitor"); m.add(0, "monitor"); e.putBoolean("block_STATUS", false); }
+        } else {
+            if (m.remove("monitor")) e.putBoolean("block_STATUS", true);
+            if (m.remove("tempus")) e.putBoolean("block_TEMPUS", true);
+        }
+        StringBuilder s = new StringBuilder();
         for (int i = 0; i < m.size(); i++) {
-            int n = name.equals("blocks") ? (i % 6 < 2 ? 2 : 1) : name.equals("large") ? (i == 0 ? 4 : i < 3 ? 2 : 1) : 1;
+            int n = name.equals("blocks") ? (i % 6 < 2 ? 2 : 1) : large ? (i == 0 ? 4 : i < 3 ? 2 : 1) : 1;
             if (n != 1) s.append(s.length() > 0 ? ";" : "").append(m.get(i)).append('=').append(n);
         }
-        p.edit().putString("sizes", s.toString()).apply();
+        e.putString("menu", String.join(",", m)).putString("sizes", s.toString()).apply();
     }
 
     static boolean granted(Context c, Need n) {
@@ -223,6 +241,8 @@ final class Actions {
             case "assist": r.add(new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)); break;
             case "camera": of(c, exact(c, new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "com.android.camera"), r); break;
             case "timer": of(c, new Intent(AlarmClock.ACTION_SHOW_TIMERS), r); break;
+            case "tempus": r.add(details(Limits.APP)); break;
+            case "monitor": r.add(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)); r.add(new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)); break;
         }
         r.add(new Intent(Settings.ACTION_SETTINGS)); return r;
     }
@@ -280,6 +300,8 @@ final class Actions {
             case "keyboard": c.getSystemService(InputMethodManager.class).showInputMethodPicker(); break;
             case "assist": open(c, exact(c, new Intent(Intent.ACTION_ASSIST), assistant(c))); break;
             case "timer": open(c, new Intent(AlarmClock.ACTION_SHOW_TIMERS)); break;
+            case "tempus": { Intent i = Limits.open(c); if (i != null) open(c, i); break; }
+            case "monitor": break;
             case "camera": open(c, exact(c, new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "com.android.camera")); break;
             default: toast(c, Lang.t(c, "Действие не выбрано", "No action chosen"));
         }

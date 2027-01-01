@@ -32,6 +32,8 @@ final class Icons {
         put("shade", R.drawable.thin_shade, R.drawable.duo_shade, R.drawable.solid_shade);
         put("silent", R.drawable.thin_silent, R.drawable.duo_silent, R.drawable.solid_silent);
         put("timer", R.drawable.thin_timer, R.drawable.duo_timer, R.drawable.solid_timer);
+        put("tempus", R.drawable.thin_timer, R.drawable.duo_timer, R.drawable.solid_timer); // shown only if the icon of Tempus itself cannot be read
+        put("monitor", R.drawable.thin_monitor, R.drawable.duo_monitor, R.drawable.solid_monitor);
         put("volume", R.drawable.thin_volume, R.drawable.duo_volume, R.drawable.solid_volume);
     }
     /** Buttons beside the sliders and in the player; they are not actions, so the first set is here too. */

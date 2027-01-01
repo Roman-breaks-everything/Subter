@@ -85,7 +85,7 @@ final class Picker {
             if (!forMenu && (hit(Actions.title(a, "menu")))) { items.add(new String[]{ui.t("Меню", "Menu")}); items.add("menu"); }
             for (String[] g : Actions.GROUPS) {
                 boolean head = false;
-                for (int i = 2; i < g.length; i++) if (!taken.contains(g[i]) && hit(Actions.title(a, g[i]) + " " + Actions.about(a, g[i]))) {
+                for (int i = 2; i < g.length; i++) if (!taken.contains(g[i]) && (forMenu || !Actions.shows(g[i])) && (!g[i].equals("tempus") || Limits.installed(a)) && hit(Actions.title(a, g[i]) + " " + Actions.about(a, g[i]))) {
                     if (!head) { items.add(new String[]{ui.t(g[0], g[1])}); head = true; } items.add(g[i]);
                 }
             }

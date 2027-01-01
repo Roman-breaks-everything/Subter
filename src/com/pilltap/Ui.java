@@ -29,6 +29,8 @@ final class Ui {
     TextView text(CharSequence s, float sp, int color) {
         TextView v = new TextView(c); v.setText(s); v.setTextSize(sp); v.setTextColor(color); return v;
     }
+    /** Numbers in the lists and titles of the cards: really bold, so that a number stands apart from its name at one text size. */
+    TextView strong(CharSequence s, float sp, int color) { TextView v = text(s, sp, color); v.setTypeface(Typeface.create(Typeface.DEFAULT, 700, false)); return v; }
     TextView bold(CharSequence s, float sp, int color) {
         TextView v = text(s, sp, color); v.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); return v;
     }

@@ -38,8 +38,11 @@ Subter installs as `com.miui.voiceassist`, because HyperOS only sends the double
 - Long-press a tile to open its system settings. For app tiles you can switch this to opening the app in a floating window.
 - Optional extras: now playing, volume and brightness sliders, dark theme and reading mode buttons, a system monitor (CPU load and temperature, memory, storage).
 - If you use [Tempus](https://github.com/Roman-breaks-everything/tempus-screen-time) 5.15 or newer, the panel shows the time left in its groups.
+- The system monitor and Tempus are cards across the panel. In the Large layout they become the large and the wide block.
 - Put the tiles and the extras in any order.
 - Close the panel by swiping it down, tapping outside, pressing back, or double-tapping the pill again.
+
+![System monitor and Tempus as cards in the grid and as blocks among large tiles](screenshots/monitor.png)
 
 ## Customization
 

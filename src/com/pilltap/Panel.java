@@ -35,7 +35,7 @@ final class Panel extends FrameLayout {
         if (look.lit()) { float[] all = new float[8]; java.util.Arrays.fill(all, r); Drawable rim = new Plate.Rim(all, ui.dp(1), dark, look.style.equals("frost") ? .6f : .9f);
             if (dark) setForeground(rim); else { GradientDrawable line = Ui.round(0, r); line.setStroke(Math.max(1, ui.dp(.6f)), 0x1A000000); setForeground(new LayerDrawable(new Drawable[]{rim, line})); } } // on a white app the edge would be lost
         grid = new GridLayout(c); grid.setColumnCount(columns(c)); grid.setPadding(ui.dp(5), 0, ui.dp(5), 0);
-        fill(ids, sizes);
+        fill(ids, sizes); if (blocks != null && live) blocks.tiles = grid;
         ScrollView s = new ScrollView(c); s.setVerticalScrollBarEnabled(false); s.addView(grid); scroll = s;
         all = ui.column(); all.setPadding(0, ui.dp(12), 0, ui.dp(12)); addView(all, new LayoutParams(-1, -2)); if (look.solid()) all.setAlpha(look.opacity / 100f); // the blur behind stays whole
         if (blocks == null) all.addView(s, new LinearLayout.LayoutParams(-1, -2, 1));
@@ -60,7 +60,7 @@ final class Panel extends FrameLayout {
             LinearLayout v = tile(ui, look, dark, id, size); if (v == null) continue;
             if (live) state(ui, look, dark, id, v); // the live menu, not the preview
             add(grid, v, size, cell);
-            ui.press(v, ui.dp(16), () -> tap.on(id));
+            if (!id.equals("monitor")) ui.press(v, ui.dp(16), () -> tap.on(id)); // it only shows
             if (hold != null) { v.setOnLongClickListener(x -> { hold.on(id); return true; }); holdLabel(v); }
         }
     }
@@ -132,13 +132,19 @@ final class Panel extends FrameLayout {
     static LinearLayout tile(Ui ui, Look look, boolean dark, String id) { return tile(ui, look, dark, id, 1); }
     /** Null when the app is no longer installed. A wide or large tile is a card with the name beside or under the picture and a line for the state. */
     static LinearLayout tile(Ui ui, Look look, boolean dark, String id, int size) {
+        if (size != 1 && Actions.shows(id)) { // the list itself is put in by Blocks while the menu is open; here is the plate and, for the settings, the name
+            if (id.equals("tempus") && !Limits.installed(ui.c)) return null;
+            LinearLayout l = ui.column(); l.setTag(id); l.setTag(R.id.size, size); l.setBackground(Ui.round(Look.alpha(look.text(dark), .08f), ui.dp(18))); l.setGravity(Gravity.CENTER_VERTICAL);
+            l.setPadding(ui.dp(12), ui.dp(9), ui.dp(12), ui.dp(9)); l.setMinimumHeight(ui.dp(size == 4 ? 130 : 62)); String name = Actions.title(ui.c, id);
+            TextView t = ui.strong(name, 12, look.text(dark)); t.setMaxLines(2); l.addView(t); l.setContentDescription(name); return l;
+        }
         if (size != 1) {
             boolean big = size == 4; View pic = picture(ui, look, dark, id, null, look.accent(ui.c, dark), big ? 56 : 44); if (pic == null) return null;
             String name = Actions.title(ui.c, id);
             LinearLayout l = big ? ui.column() : ui.row(); l.setTag(id); l.setTag(R.id.size, size); l.setBackground(Ui.round(Look.alpha(look.text(dark), .08f), ui.dp(18)));
-            l.setPadding(ui.dp(big ? 12 : 10), ui.dp(big ? 12 : 9), ui.dp(8), ui.dp(big ? 12 : 9)); l.setMinimumHeight(ui.dp(big ? 136 : 62)); l.addView(pic);
+            l.setPadding(ui.dp(big ? 12 : 10), ui.dp(big ? 12 : 9), ui.dp(8), ui.dp(big ? 12 : 9)); l.setMinimumHeight(ui.dp(big ? 130 : 62)); l.addView(pic); // two wide tiles and the gap between them
             LinearLayout texts = ui.column(); texts.setPadding(big ? 0 : ui.dp(9), 0, 0, 0); if (big) texts.setGravity(Gravity.BOTTOM);
-            TextView t = ui.bold(name, big ? 14 : 13, look.text(dark)); t.setMaxLines(2); texts.addView(t);
+            TextView t = ui.strong(name, 12, look.text(dark)); t.setMaxLines(2); texts.addView(t); // one text size in the whole panel
             TextView sub = ui.text("", 12, Look.alpha(look.text(dark), .72f)); sub.setMaxLines(1); sub.setVisibility(View.GONE); texts.addView(sub);
             l.addView(texts, big ? new LinearLayout.LayoutParams(-1, 0, 1) : new LinearLayout.LayoutParams(0, -2, 1));
             l.setContentDescription(Actions.missing(ui.c, id) ? name + ui.t(", нужно разрешение", ", permission needed") : name);
@@ -169,8 +175,8 @@ final class Panel extends FrameLayout {
         int size = ui.dp(sizeDp); FrameLayout f = new FrameLayout(ui.c); f.setLayoutParams(new LinearLayout.LayoutParams(size, size)); boolean none = look.shape.equals("none");
         Plate plate = new Plate(ui.c, look, dark); if (fill != null && !none) plate.fill(fill); f.addView(plate, new LayoutParams(-1, -1));
         ImageView v = new ImageView(ui.c); f.addView(v, new LayoutParams(-1, -1)); int p = ui.dp(sizeDp * (none ? .18f : .25f));
-        if (id.startsWith("app:")) {
-            String pkg = id.substring(4), mode = look.app(pkg); Drawable d;
+        if (id.startsWith("app:") || id.equals("tempus")) {
+            String pkg = id.equals("tempus") ? Limits.APP : id.substring(4), mode = look.app(pkg); Drawable d;
             try { d = Glyph.icon(ui.c, pkg); } catch (Exception e) { return null; }
             if (mode.equals("mono") || mode.equals("letter")) {
                 Bitmap b = mode.equals("mono") ? Glyph.of(ui.c, pkg) : null; v.setImageBitmap(b != null ? b : Glyph.letter(Actions.title(ui.c, id))); v.setImageTintList(ColorStateList.valueOf(color)); v.setPadding(p, p, p, p);

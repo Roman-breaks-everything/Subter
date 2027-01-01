@@ -530,7 +530,7 @@ public class PillTapTest {
     }
     /** Every action, tapped in the menu in random order, with and without the special permissions. */
     @Test public void everyMenuItemSurvivesRandomUse() {
-        List<String> ids = new ArrayList<>(Actions.ALL.keySet()); ids.remove("menu"); ids.add("app:com.a");
+        List<String> ids = new ArrayList<>(Actions.ALL.keySet()); ids.remove("menu"); ids.remove("tempus"); ids.add("app:com.a"); // no Tempus here, so no tile of it
         Random rnd = new Random(7);
         for (int round = 0; round < 20; round++) {
             boolean granted = round % 2 == 0;
@@ -771,8 +771,8 @@ public class PillTapTest {
         SharedPreferences p = Actions.prefs(app); p.edit().putString("menu", "rotate,silent,camera,shade").commit();
         Actions.setSize(p, "rotate", 2); Actions.setSize(p, "camera", 4); assertEquals(2, (int) Actions.sizes(p).get("rotate")); assertEquals(4, (int) Actions.sizes(p).get("camera")); assertNull(Actions.sizes(p).get("silent"));
         Actions.setSize(p, "rotate", 1); assertNull("an ordinary tile is not written down", Actions.sizes(p).get("rotate"));
-        Actions.scheme(p, "large"); assertEquals(4, (int) Actions.sizes(p).get("rotate")); assertEquals(2, (int) Actions.sizes(p).get("silent")); assertNull(Actions.sizes(p).get("shade"));
-        Actions.scheme(p, "grid"); assertTrue(Actions.sizes(p).isEmpty());
+        Actions.scheme(app, p, "large"); assertEquals(4, (int) Actions.sizes(p).get("rotate")); assertEquals(2, (int) Actions.sizes(p).get("silent")); assertNull(Actions.sizes(p).get("shade"));
+        Actions.scheme(app, p, "grid"); assertTrue(Actions.sizes(p).isEmpty());
         p.edit().putString("sizes", "rotate=7;;=2;camera=x").commit(); assertTrue("broken entries are ordinary tiles", Actions.sizes(p).isEmpty());
     }
     @Test public void wideTileIsACardWithItsStateAndTakesTwoColumns() {
@@ -828,6 +828,15 @@ public class PillTapTest {
         assertEquals("1:00:01", Limits.clock(3600001)); assertEquals("00:00", Limits.clock(0));
         android.database.MatrixCursor idle = tempus(); android.os.Bundle x = new android.os.Bundle(); x.putBoolean("working", false); idle.setExtras(x); assertNull("Tempus says it is not working", Limits.rows(idle));
         assertNull("a format this version does not know", Limits.rows(new android.database.MatrixCursor(new String[]{"id"})));
+    }
+    /** In the grid the monitor is a card across the panel; among large tiles it is the large block, and back. */
+    @Test public void schemesMoveTheMonitorBetweenABlockAndATile() {
+        SharedPreferences p = Actions.prefs(app); p.edit().putString("menu", "rotate,silent,shade,camera").remove("sizes").commit(); Blocks.Kind.STATUS.set(p, true); ShadowLooper.idleMainLooper();
+        Actions.scheme(app, p, "large"); assertEquals("monitor", Actions.menu(p).get(0)); assertEquals(4, (int) Actions.sizes(p).get("monitor")); assertFalse("not shown twice", Blocks.Kind.STATUS.on(p));
+        assertEquals(2, (int) Actions.sizes(p).get("rotate")); assertFalse("no Tempus here", Actions.menu(p).contains("tempus"));
+        Actions.setSize(p, "monitor", 1); assertEquals("a list does not fit an ordinary tile", 2, (int) Actions.sizes(p).get("monitor"));
+        Actions.scheme(app, p, "grid"); assertFalse(Actions.menu(p).contains("monitor")); assertTrue(Blocks.Kind.STATUS.on(p)); assertTrue(Actions.sizes(p).isEmpty());
+        Blocks.Kind.STATUS.set(p, false);
     }
     @Test public void withoutTempusThereIsNoBlockAndNoSettingForIt() {
         assertFalse(Limits.installed(app)); assertTrue(Blocks.order(Actions.prefs(app)).contains("TEMPUS"));
