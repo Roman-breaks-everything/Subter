@@ -136,6 +136,26 @@ final class Actions {
         return r;
     }
     static void saveMenu(SharedPreferences p, List<String> m) { p.edit().putString("menu", String.join(",", m)).apply(); }
+    /** Sizes of the tiles that are not ordinary: 2 is wide (two columns), 4 is large (two by two). */
+    static Map<String, Integer> sizes(SharedPreferences p) {
+        Map<String, Integer> r = new HashMap<>();
+        for (String s : p.getString("sizes", "").split(";")) { int i = s.lastIndexOf('='); if (i > 0) try { int n = Integer.parseInt(s.substring(i + 1)); if (n == 2 || n == 4) r.put(s.substring(0, i), n); } catch (NumberFormatException e) { /* a broken entry is an ordinary tile */ } }
+        return r;
+    }
+    static void setSize(SharedPreferences p, String id, int size) {
+        Map<String, Integer> m = sizes(p); if (size == 2 || size == 4) m.put(id, size); else m.remove(id);
+        StringBuilder s = new StringBuilder(); for (String k : menu(p)) if (m.containsKey(k)) s.append(s.length() > 0 ? ";" : "").append(k).append('=').append(m.get(k));
+        p.edit().putString("sizes", s.toString()).apply();
+    }
+    /** Ready layouts: all ordinary; two wide and four ordinary in turn; one large with two wide beside it, the rest ordinary. */
+    static void scheme(SharedPreferences p, String name) {
+        List<String> m = menu(p); StringBuilder s = new StringBuilder();
+        for (int i = 0; i < m.size(); i++) {
+            int n = name.equals("blocks") ? (i % 6 < 2 ? 2 : 1) : name.equals("large") ? (i == 0 ? 4 : i < 3 ? 2 : 1) : 1;
+            if (n != 1) s.append(s.length() > 0 ? ";" : "").append(m.get(i)).append('=').append(n);
+        }
+        p.edit().putString("sizes", s.toString()).apply();
+    }
 
     static boolean granted(Context c, Need n) {
         switch (n) {
@@ -304,5 +324,16 @@ final class Actions {
     }
 
     static void open(Context c, Intent i) { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+    /** What holding a tile of an app does: "info" opens its system page, "float" opens the app in a floating window. */
+    static boolean holdFloats(Context c) { return prefs(c).getString("hold", "info").equals("float"); }
+    /** Opens the app in a window over what is on the screen. Where the system has no such windows the app simply opens. False when the app is gone. */
+    static boolean floating(Context c, String id) {
+        Intent i = c.getPackageManager().getLaunchIntentForPackage(id.substring(4)); if (i == null) return false;
+        android.util.DisplayMetrics m = c.getResources().getDisplayMetrics(); int w = (int) (m.widthPixels * .86f), h = (int) (m.heightPixels * .6f), l = (m.widthPixels - w) / 2, t = (int) (m.heightPixels * .14f);
+        android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic(); o.setLaunchBounds(new android.graphics.Rect(l, t, l + w, t + h));
+        android.os.Bundle b = o.toBundle(); b.putInt("android.activity.windowingMode", 5); // the setter of the free window mode is hidden from apps, its key in the options is read all the same
+        try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), b); } catch (RuntimeException e) { open(c, i); }
+        return true;
+    }
     static void toast(Context c, String s) { Toast.makeText(c.getApplicationContext(), s, Toast.LENGTH_SHORT).show(); }
 }

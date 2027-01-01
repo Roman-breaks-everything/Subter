@@ -9,6 +9,7 @@ import android.widget.*;
 import com.miui.voiceassist.R;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.List;
+import java.util.Map;
 
 /** The menu itself: material, tint, light edge and tiles on top. Used on screen and in the settings preview. */
 final class Panel extends FrameLayout {
@@ -16,13 +17,14 @@ final class Panel extends FrameLayout {
     interface Pull { void moved(float dy); void released(boolean away); }
 
     final GridLayout grid; final View pane, tint, grain; int maxHeight = Integer.MAX_VALUE; Pull pull; private ScrollView scroll;
-    private final Look look; private final boolean dark, behindWindow; 
+    private final Look look; private final boolean dark, behindWindow; private final Ui ui; private final Ui.Pick tap, hold; private final boolean live; private LinearLayout all;
     boolean glass;
 
-    Panel(Context c, Look look, boolean dark, List<String> ids, boolean behindWindow, Ui.Pick tap, Ui.Pick hold, Blocks blocks) {
+    Panel(Context c, Look look, boolean dark, List<String> ids, boolean behindWindow, Ui.Pick tap, Ui.Pick hold, Blocks blocks) { this(c, look, dark, ids, null, behindWindow, tap, hold, blocks); }
+    Panel(Context c, Look look, boolean dark, List<String> ids, Map<String, Integer> sizes, boolean behindWindow, Ui.Pick tap, Ui.Pick hold, Blocks blocks) {
         super(c);
-        this.look = look; this.dark = dark; this.behindWindow = behindWindow;
-        Ui ui = new Ui(c); float r = ui.dp(look.glass() ? Math.max(2, look.radius) : look.radius); // glass with square corners loses its lens
+        this.look = look; this.dark = dark; this.behindWindow = behindWindow; this.tap = tap; this.hold = hold; live = blocks != null;
+        ui = new Ui(c); float r = ui.dp(look.glass() ? Math.max(2, look.radius) : look.radius); // glass with square corners loses its lens
         ViewOutlineProvider shape = new ViewOutlineProvider() {
             @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), r); }
         };
@@ -33,17 +35,34 @@ final class Panel extends FrameLayout {
         if (look.lit()) { float[] all = new float[8]; java.util.Arrays.fill(all, r); Drawable rim = new Plate.Rim(all, ui.dp(1), dark, look.style.equals("frost") ? .6f : .9f);
             if (dark) setForeground(rim); else { GradientDrawable line = Ui.round(0, r); line.setStroke(Math.max(1, ui.dp(.6f)), 0x1A000000); setForeground(new LayerDrawable(new Drawable[]{rim, line})); } } // on a white app the edge would be lost
         grid = new GridLayout(c); grid.setColumnCount(columns(c)); grid.setPadding(ui.dp(5), 0, ui.dp(5), 0);
+        fill(ids, sizes);
+        ScrollView s = new ScrollView(c); s.setVerticalScrollBarEnabled(false); s.addView(grid); scroll = s;
+        all = ui.column(); all.setPadding(0, ui.dp(12), 0, ui.dp(12)); addView(all, new LayoutParams(-1, -2)); if (look.solid()) all.setAlpha(look.opacity / 100f); // the blur behind stays whole
+        if (blocks == null) all.addView(s, new LinearLayout.LayoutParams(-1, -2, 1));
+        else for (String k : blocks.order) switch (k) {
+            case "TILES": all.addView(s, new LinearLayout.LayoutParams(-1, -2, 1)); break; // many tiles scroll, the sliders stay
+            case "MUSIC": all.addView(blocks.top); break;
+            case "VOLUME": all.addView(blocks.sound); break;
+            case "STATUS": all.addView(blocks.status); break;
+            case "TEMPUS": all.addView(blocks.limits); break;
+            default: all.addView(blocks.shine);
+        }
+    }
+    /** Puts the tiles in: also after a tile has changed its size. */
+    void fill(List<String> ids, Map<String, Integer> sizes) {
+        grid.removeAllViews();
+        // Tiles of different sizes need cells of one exact width: shared weights divide the row unevenly.
+        boolean mixed = false; if (sizes != null) for (String id : ids) mixed |= sizes.getOrDefault(id, 1) != 1;
+        int side = ui.dp(mixed ? 9 : 5); grid.setPadding(side, 0, side, 0); // cards end where the sliders do: 9 and their own margin of 3
+        int cell = mixed ? (width(getContext()) - 2 * side) / grid.getColumnCount() : 0;
         for (String id : ids) {
-            LinearLayout v = tile(ui, look, dark, id); if (v == null) continue;
-            if (blocks != null) state(ui, look, dark, id, v); // the live menu, not the preview
-            ui.press(v, ui.dp(16), () -> tap.on(id)); add(grid, v);
+            int size = sizes == null ? 1 : sizes.getOrDefault(id, 1);
+            LinearLayout v = tile(ui, look, dark, id, size); if (v == null) continue;
+            if (live) state(ui, look, dark, id, v); // the live menu, not the preview
+            add(grid, v, size, cell);
+            ui.press(v, ui.dp(16), () -> tap.on(id));
             if (hold != null) { v.setOnLongClickListener(x -> { hold.on(id); return true; }); holdLabel(v); }
         }
-        ScrollView s = new ScrollView(c); s.setVerticalScrollBarEnabled(false); s.addView(grid); scroll = s;
-        LinearLayout all = ui.column(); all.setPadding(0, ui.dp(12), 0, ui.dp(12)); addView(all, new LayoutParams(-1, -2)); if (look.solid()) all.setAlpha(look.opacity / 100f); // the blur behind stays whole
-        if (blocks != null) all.addView(blocks.top);
-        all.addView(s, new LinearLayout.LayoutParams(-1, -2, 1)); // many tiles scroll, the sliders stay
-        if (blocks != null) all.addView(blocks.bottom);
     }
     /** The screen reader says what holding does. */
     static void holdLabel(View v) {
@@ -76,7 +95,7 @@ final class Panel extends FrameLayout {
 
     /** The tiles decide the size; the material and the tint only fill it. */
     @Override protected void onMeasure(int w, int h) {
-        View tiles = getChildAt(3); if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED || MeasureSpec.getSize(h) > maxHeight) h = maxHeight == Integer.MAX_VALUE ? h : MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST); measureChild(tiles, w, h);
+        View tiles = all; if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED || MeasureSpec.getSize(h) > maxHeight) h = maxHeight == Integer.MAX_VALUE ? h : MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST); measureChild(tiles, w, h);
         super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(tiles.getMeasuredHeight(), MeasureSpec.EXACTLY));
     }
 
@@ -96,16 +115,38 @@ final class Panel extends FrameLayout {
 
     /** Large system text needs wider tiles. */
     static int columns(Context c) { return c.getResources().getConfiguration().fontScale > 1.3f ? 3 : 4; }
-    static void add(GridLayout g, View v) {
-        GridLayout.LayoutParams p = new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED, GridLayout.TOP), GridLayout.spec(GridLayout.UNDEFINED, 1f));
-        p.width = 0; p.bottomMargin = 0; g.addView(v, p);
+    /** The width of the panel on this screen. */
+    static int width(Context c) { android.util.DisplayMetrics m = c.getResources().getDisplayMetrics(); return Math.min(m.widthPixels - Math.round(20 * m.density), Math.round(420 * m.density)); }
+    static void add(GridLayout g, View v) { add(g, v, 1, 0); }
+    /** A wide tile takes two columns, a large one two columns and two rows. With a cell width every tile is exactly as wide as its cells. */
+    static void add(GridLayout g, View v, int size, int cell) {
+        if (cell == 0) {
+            GridLayout.LayoutParams p = new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED, GridLayout.TOP), GridLayout.spec(GridLayout.UNDEFINED, 1f));
+            p.width = 0; p.bottomMargin = 0; g.addView(v, p); return;
+        }
+        int span = size == 1 ? 1 : Math.min(2, g.getColumnCount()), d = size == 1 ? 0 : Math.round(3 * g.getResources().getDisplayMetrics().density);
+        GridLayout.LayoutParams p = new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED, size == 4 ? 2 : 1, size == 1 ? GridLayout.TOP : GridLayout.FILL), GridLayout.spec(GridLayout.UNDEFINED, span));
+        p.width = cell * span - 2 * d; p.setMargins(d, d, d, d); g.addView(v, p);
     }
 
-    /** Null when the app is no longer installed. */
-    static LinearLayout tile(Ui ui, Look look, boolean dark, String id) {
+    static LinearLayout tile(Ui ui, Look look, boolean dark, String id) { return tile(ui, look, dark, id, 1); }
+    /** Null when the app is no longer installed. A wide or large tile is a card with the name beside or under the picture and a line for the state. */
+    static LinearLayout tile(Ui ui, Look look, boolean dark, String id, int size) {
+        if (size != 1) {
+            boolean big = size == 4; View pic = picture(ui, look, dark, id, null, look.accent(ui.c, dark), big ? 56 : 44); if (pic == null) return null;
+            String name = Actions.title(ui.c, id);
+            LinearLayout l = big ? ui.column() : ui.row(); l.setTag(id); l.setTag(R.id.size, size); l.setBackground(Ui.round(Look.alpha(look.text(dark), .08f), ui.dp(18)));
+            l.setPadding(ui.dp(big ? 12 : 10), ui.dp(big ? 12 : 9), ui.dp(8), ui.dp(big ? 12 : 9)); l.setMinimumHeight(ui.dp(big ? 136 : 62)); l.addView(pic);
+            LinearLayout texts = ui.column(); texts.setPadding(big ? 0 : ui.dp(9), 0, 0, 0); if (big) texts.setGravity(Gravity.BOTTOM);
+            TextView t = ui.bold(name, big ? 14 : 13, look.text(dark)); t.setMaxLines(2); texts.addView(t);
+            TextView sub = ui.text("", 12, Look.alpha(look.text(dark), .72f)); sub.setMaxLines(1); sub.setVisibility(View.GONE); texts.addView(sub);
+            l.addView(texts, big ? new LinearLayout.LayoutParams(-1, 0, 1) : new LinearLayout.LayoutParams(0, -2, 1));
+            l.setContentDescription(Actions.missing(ui.c, id) ? name + ui.t(", нужно разрешение", ", permission needed") : name);
+            return l;
+        }
         View pic = picture(ui, look, dark, id, null, look.accent(ui.c, dark), 50); if (pic == null) return null;
         String name = Actions.title(ui.c, id);
-        LinearLayout l = ui.column(); l.setGravity(Gravity.CENTER_HORIZONTAL); l.setPadding(ui.dp(1), ui.dp(7), ui.dp(1), ui.dp(7)); l.setTag(id);
+        LinearLayout l = ui.column(); l.setGravity(Gravity.CENTER_HORIZONTAL); l.setPadding(ui.dp(1), ui.dp(7), ui.dp(1), ui.dp(7)); l.setTag(id); l.setTag(R.id.size, 1);
         l.addView(pic); TextView t = ui.text(name, 12, look.text(dark)); t.setGravity(Gravity.CENTER); t.setMaxLines(3);
         t.setPadding(0, ui.dp(5), 0, 0); l.addView(t, new LinearLayout.LayoutParams(-1, -2));
         l.setContentDescription(Actions.missing(ui.c, id) ? name + ui.t(", нужно разрешение", ", permission needed") : name);
@@ -115,8 +156,10 @@ final class Panel extends FrameLayout {
     /** A switch that is on is filled, like the buttons beside the sliders; the ringer also names its state. */
     private static void state(Ui ui, Look look, boolean dark, String id, LinearLayout tile) {
         Boolean on = Actions.state(ui.c, id); if (on == null) return;
-        if (id.equals("silent")) { ((TextView) tile.getChildAt(1)).setText(Actions.ringer(ui.c)); tile.setStateDescription(Actions.ringer(ui.c)); }
-        else tile.setStateDescription(on ? ui.t("Включено", "On") : ui.t("Выключено", "Off"));
+        TextView sub = tile.getChildAt(1) instanceof ViewGroup ? (TextView) ((ViewGroup) tile.getChildAt(1)).getChildAt(1) : null; // a card has a line of its own for the state
+        String said = id.equals("silent") ? Actions.ringer(ui.c) : on ? ui.t("Включено", "On") : ui.t("Выключено", "Off");
+        if (sub != null) { sub.setText(said); sub.setVisibility(View.VISIBLE); } else if (id.equals("silent")) ((TextView) tile.getChildAt(1)).setText(said);
+        tile.setStateDescription(said);
         tile.setSelected(on); if (!on) return;
         FrameLayout pic = (FrameLayout) tile.getChildAt(0); ((Plate) pic.getChildAt(0)).on(true); ((ImageView) pic.getChildAt(1)).setImageTintList(ColorStateList.valueOf(look.ink(ui.c, dark)));
     }

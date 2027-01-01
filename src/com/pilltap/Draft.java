@@ -10,7 +10,7 @@ import java.util.*;
 /** Changes of the menu wait here until "Save". The menu itself reads the saved settings, a trial run reads these. */
 final class Draft {
     /** Not about the menu, saved at once. */
-    private static final Set<String> OTHER = Set.of("double", "lang", "strip", "stripWidth", "stripHeight", "stripLift");
+    private static final Set<String> OTHER = Set.of("double", "lang", "hold", "strip", "stripWidth", "stripHeight", "stripLift");
 
     /** Starts from the saved settings; unsaved changes survive leaving the app. */
     static SharedPreferences of(Context c) {
@@ -33,7 +33,7 @@ final class Draft {
     /** Compares what the settings mean, not which of them happen to be written down. */
     static boolean dirty(Context c) { return !sum(Actions.prefs(c)).equals(sum(of(c))); }
     private static String sum(SharedPreferences p) {
-        StringBuilder s = new StringBuilder(Look.of(p).sum()).append(Actions.menu(p)); for (Blocks.Kind k : Blocks.Kind.values()) s.append(k.on(p)); return s.toString();
+        StringBuilder s = new StringBuilder(Look.of(p).sum()).append(Actions.menu(p)).append(new java.util.TreeMap<>(Actions.sizes(p))).append(Blocks.order(p)); for (Blocks.Kind k : Blocks.Kind.values()) s.append(k.on(p)); return s.toString();
     }
 
     /** The menu with the unsaved settings over the home screen; closing it leads back here. */

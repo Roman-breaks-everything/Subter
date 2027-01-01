@@ -469,7 +469,7 @@ public class PillTapTest {
     }
     @Test public void pressingTheSameStyleKeepsItsSettings() {
         Actions.prefs(app).edit().putString("style", "frost").putInt("transparency", 100).putInt("radius", 18).commit(); Activity d = design(); press(page(d), "Матовое стекло"); assertEquals(100, look().transparency); assertEquals(18, look().radius); assertFalse(Draft.dirty(app));
-        press(page(d), "Мягкое стекло"); assertEquals("hyper", look().style); assertTrue(Draft.dirty(app));
+        press(page(d), "Стекло Xiaomi"); assertEquals("hyper", look().style); assertTrue(Draft.dirty(app));
     }
     @Test public void brokenDesignSettingsFallBack() {
         Actions.prefs(app).edit().putString("style", "neon").putString("shape", "").putString("toneDark", "x").putInt("radius", 999).putInt("height", -5).commit();
@@ -757,5 +757,97 @@ public class PillTapTest {
     @Test public void frostedInsteadOfGlassDoesNotRewriteTheChoice() {
         Actions.prefs(app).edit().putString("style", "liquid").commit(); assertEquals("frost", Look.of(app).fit().style); openMenu("play"); assertEquals("liquid", Look.of(app).style);
         Draft.drop(app); Look k = Look.of(Draft.of(app)); k.shape = "square"; k.save(Draft.of(app)); Draft.save(app); assertEquals("liquid", Look.of(app).style); assertEquals("square", Look.of(app).shape);
+    }
+    @Test public void changesOpenFromSettingsAndStartWithThisVersion() throws Exception {
+        assertTrue(texts(page(settings())).contains("Что нового"));
+        String manifest = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("AndroidManifest.xml")), java.nio.charset.StandardCharsets.UTF_8);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("versionName=\"([0-9.]+)").matcher(manifest); assertTrue(m.find());
+        assertEquals("the newest entry is about the version being built", m.group(1), ChangesActivity.NOTES[0][0]);
+        List<String> seen = texts(page(Robolectric.buildActivity(ChangesActivity.class).setup().get()));
+        assertTrue(seen.contains("3.10 · 31.12.2026")); assertTrue(seen.contains("Первая публичная версия."));
+        for (String[] n : ChangesActivity.NOTES) { assertEquals("every line has both languages: " + n[0], 0, n.length % 2); for (int k = 2; k < n.length; k++) assertTrue(n[k], n[k].split(" ").length <= 26); }
+    }
+    @Test public void tileSizesAreKeptAndSchemesSetThem() {
+        SharedPreferences p = Actions.prefs(app); p.edit().putString("menu", "rotate,silent,camera,shade").commit();
+        Actions.setSize(p, "rotate", 2); Actions.setSize(p, "camera", 4); assertEquals(2, (int) Actions.sizes(p).get("rotate")); assertEquals(4, (int) Actions.sizes(p).get("camera")); assertNull(Actions.sizes(p).get("silent"));
+        Actions.setSize(p, "rotate", 1); assertNull("an ordinary tile is not written down", Actions.sizes(p).get("rotate"));
+        Actions.scheme(p, "large"); assertEquals(4, (int) Actions.sizes(p).get("rotate")); assertEquals(2, (int) Actions.sizes(p).get("silent")); assertNull(Actions.sizes(p).get("shade"));
+        Actions.scheme(p, "grid"); assertTrue(Actions.sizes(p).isEmpty());
+        p.edit().putString("sizes", "rotate=7;;=2;camera=x").commit(); assertTrue("broken entries are ordinary tiles", Actions.sizes(p).isEmpty());
+    }
+    @Test public void wideTileIsACardWithItsStateAndTakesTwoColumns() {
+        Actions.prefs(app).edit().putString("sizes", "rotate=2;camera=4").commit(); MenuActivity m = openMenu("rotate,silent,camera");
+        View wide = grid(m).getChildAt(0), plain = grid(m).getChildAt(1), large = grid(m).getChildAt(2);
+        assertTrue(((ViewGroup) wide).getChildAt(1) instanceof ViewGroup); assertTrue(((ViewGroup) plain).getChildAt(1) instanceof TextView);
+        assertTrue("the card says whether the switch is on", texts(wide).contains("Включено") || texts(wide).contains("Выключено"));
+        float d = app.getResources().getDisplayMetrics().density; assertTrue(wide.getMinimumHeight() >= 48 * d); assertTrue(large.getMinimumHeight() > 2 * wide.getMinimumHeight());
+        assertEquals(2, wide.getTag(com.miui.voiceassist.R.id.size)); assertEquals(4, large.getTag(com.miui.voiceassist.R.id.size)); assertEquals(1, plain.getTag(com.miui.voiceassist.R.id.size));
+    }
+    @Test public void blocksAndTilesStandInTheChosenOrder() {
+        assertEquals(java.util.Arrays.asList("MUSIC", "TILES", "VOLUME", "BRIGHTNESS", "STATUS", "TEMPUS"), Blocks.order(Actions.prefs(app)));
+        Actions.prefs(app).edit().putString("order", "BRIGHTNESS,junk,VOLUME,BRIGHTNESS").commit();
+        assertEquals("what is missing goes to the end, a repeat and rubbish are dropped", java.util.Arrays.asList("BRIGHTNESS", "VOLUME", "MUSIC", "TILES", "STATUS", "TEMPUS"), Blocks.order(Actions.prefs(app)));
+        blocks(true); special(AppOpsManager.MODE_ALLOWED); MenuActivity m = openMenu("rotate"); List<String> seen = new ArrayList<>(); walk(page(m), seen);
+        int bright = seen.indexOf("Яркость"), vol = seen.indexOf("Громкость"), tile = seen.indexOf("Автоповорот"); assertTrue(bright >= 0 && vol >= 0 && tile >= 0);
+        assertTrue("brightness above volume above the tiles", bright < vol && vol < tile);
+    }
+    void walk(View v, List<String> out) { if (v.getContentDescription() != null) out.add(v.getContentDescription().toString()); if (v instanceof ViewGroup) for (int k = 0; k < ((ViewGroup) v).getChildCount(); k++) walk(((ViewGroup) v).getChildAt(k), out); }
+    @Test public void orderIsChangedInSettingsWithArrows() {
+        SettingsActivity a = settings(); View down = find(page(a), "Сейчас играет: ниже"); assertNotNull(down); down.performClick(); settle();
+        assertEquals(java.util.Arrays.asList("TILES", "MUSIC", "VOLUME", "BRIGHTNESS", "STATUS", "TEMPUS"), Blocks.order(Draft.of(app)));
+        assertFalse("the first line cannot go up", find(page(a), "Плитки: выше").isEnabled());
+    }
+    @Test public void holdingAnAppTileOpensItsPageOrAFloatingWindow() {
+        MenuActivity m = openMenu("app:com.b"); grid(m).getChildAt(0).performLongClick(); settle(); Intent info = started();
+        assertEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, info.getAction());
+        Actions.prefs(app).edit().putString("hold", "float").commit(); assertTrue(Actions.holdFloats(app));
+        m = openMenu("app:com.b"); grid(m).getChildAt(0).performLongClick(); settle(); Intent app2 = started();
+        assertEquals("the app itself, not its settings page", "com.b", app2.getComponent().getPackageName()); assertNotEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app2.getAction());
+        assertFalse(Actions.floating(app, "app:gone"));
+    }
+    @Test public void statusLineIsOffUntilAskedForAndShowsMemory() {
+        Actions.prefs(app).edit().remove("block_STATUS").commit(); assertFalse(Blocks.Kind.STATUS.on(app));
+        assertNull(find(page(openMenu("rotate")), "ОЗУ"));
+        Blocks.Kind.STATUS.set(app, true); MenuActivity m = openMenu("rotate"); assertNotNull(find(page(m), "ОЗУ")); assertNotNull(find(page(m), "Хранилище")); assertNotNull(find(page(m), "ЦП"));
+        int same = 0; for (String t : texts(page(m))) if (t.matches("[0-9,]+/[0-9,]+ ГБ")) same++; assertEquals("memory and storage are both said as used of total", 2, same);
+        assertEquals("no core files here, so there is no load and no guess", -1f, Status.load(), 0f); assertEquals(-1f, Status.pace(), 0f); assertTrue(Float.isNaN(Status.heat()));
+        assertTrue(Status.processor("cpu-1-0-0")); assertTrue(Status.processor("cpuss-2")); assertTrue(Status.processor("mtktscpu")); assertFalse("a sensor on the board, not on the chip", Status.processor("cpu_therm")); assertFalse(Status.processor("battery"));
+    }
+    private static android.database.MatrixCursor tempus(Object[]... rows) {
+        android.database.MatrixCursor q = new android.database.MatrixCursor(new String[]{"id", "name", "state", "session_left_ms", "session_limit_ms", "day_left_ms", "day_limit_ms", "opens_at", "counting", "as_of"});
+        for (Object[] r : rows) q.addRow(r); return q;
+    }
+    /** The state Tempus gives: the day limit may end first, a running group loses the seconds since the answer, a closed one says when it opens. */
+    @Test public void groupsOfTempusAreReadAndSaidAsTimeLeftOrTimeOfOpening() {
+        long now = 1_800_000_000_000L; Ui ui = new Ui(app);
+        List<Limits.Group> g = Limits.rows(tempus(new Object[]{"g1", "Social", "open", 256000L, 300000L, null, null, null, 1, now - 6000},
+                new Object[]{"g2", "YT Shorts", "open", 287000L, 300000L, 120000L, 900000L, null, 0, now}, new Object[]{"g3", "Games", "locked", 0L, 300000L, null, null, now + 3600000, 0, now},
+                new Object[]{"g4", "News", "day_done", 0L, 300000L, 0L, 900000L, now + 7200000, 0, now}, new Object[]{"g5", "Old", "off", 300000L, 300000L, null, null, null, 0, now}));
+        assertEquals(5, g.size()); assertEquals("six seconds have passed since the answer", "04:10", Limits.text(ui, g.get(0), now)); assertEquals("the day limit ends before the session", "02:00", Limits.text(ui, g.get(1), now));
+        assertTrue(Limits.text(ui, g.get(2), now).startsWith("до ")); assertEquals("до завтра", Limits.text(ui, g.get(3), now)); assertEquals("выкл.", Limits.text(ui, g.get(4), now));
+        assertEquals("1:00:01", Limits.clock(3600001)); assertEquals("00:00", Limits.clock(0));
+        android.database.MatrixCursor idle = tempus(); android.os.Bundle x = new android.os.Bundle(); x.putBoolean("working", false); idle.setExtras(x); assertNull("Tempus says it is not working", Limits.rows(idle));
+        assertNull("a format this version does not know", Limits.rows(new android.database.MatrixCursor(new String[]{"id"})));
+    }
+    @Test public void withoutTempusThereIsNoBlockAndNoSettingForIt() {
+        assertFalse(Limits.installed(app)); assertTrue(Blocks.order(Actions.prefs(app)).contains("TEMPUS"));
+        SettingsActivity s = Robolectric.buildActivity(SettingsActivity.class).setup().get(); assertNull(find(s.findViewById(android.R.id.content), "Tempus"));
+    }
+    /** HyperOS over the home screen: the "back" swipe is started for the panel and then always called off. */
+    @Test public void aBackSwipeCalledOffByTheSystemStillClosesThePanel() {
+        ShadowSettings.setCanDrawOverlays(true); Actions.prefs(app).edit().putString("menu", "home").commit(); Actions.run(app, "menu"); Menu m = Menu.live; assertNotNull(m);
+        m.swipe.onBackStarted(back(2)); m.swipe.onBackProgressed(back(300)); m.swipe.onBackProgressed(back(8)); m.swipe.onBackCancelled();
+        assertFalse("the finger came back to the edge: the person changed their mind", m.leaving);
+        m.swipe.onBackStarted(back(2)); m.swipe.onBackProgressed(back(300)); m.swipe.onBackCancelled();
+        assertTrue("called off far from the edge: the system did it, not the person", m.leaving);
+    }
+    private static android.window.BackEvent back(float x) { return new android.window.BackEvent(x, 500, 0, android.window.BackEvent.EDGE_LEFT); }
+    @Test public void inEnglishNoScreenShowsRussian() {
+        Actions.prefs(app).edit().putString("lang", "en").putString("double", "menu").putString("sizes", "rotate=2;silent=4").commit(); blocks(true); special(AppOpsManager.MODE_ALLOWED); music(true);
+        List<Activity> screens = new ArrayList<>(); screens.add(settings()); screens.add(openMenu("rotate,silent,camera,app:com.b"));
+        for (Class<? extends Activity> c : java.util.Arrays.asList(AboutActivity.class, ChangesActivity.class, ZoneActivity.class, DesignActivity.class)) screens.add(Robolectric.buildActivity(c).setup().get());
+        java.util.regex.Pattern ru = java.util.regex.Pattern.compile("[А-Яа-яЁё]");
+        for (Activity a : screens) { List<String> seen = new ArrayList<>(texts(page(a))); walk(page(a), seen);
+            for (String x : seen) if (!x.equals("Русский") && !x.equals("Песня") && !x.equals("Группа")) assertFalse(a.getClass().getSimpleName() + " shows Russian in English: " + x, ru.matcher(x).find()); }
     }
 }

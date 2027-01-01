@@ -52,7 +52,7 @@ public class DesignActivity extends Activity {
             LinearLayout.LayoutParams p = Ui.fill(); p.setMargins(ui.dp(3), ui.dp(3), ui.dp(3), ui.dp(3)); row.addView(v, p);
         }
         if (n % 2 == 1) row.addView(new Space(this), Ui.fill());
-        if (look.glass() && !Glass.supported()) c.addView(ui.hint(ui.t("Мягкое и жидкое стекло есть только в HyperOS 4. Здесь панель будет матовой.", "Soft and liquid glass exist only in HyperOS 4. Here the panel will be frosted.")));
+        if (look.glass() && !Glass.supported()) c.addView(ui.hint(ui.t("Стекло Xiaomi и жидкое стекло есть только в HyperOS 4. Здесь панель будет матовой.", "Xiaomi and liquid glass exist only in HyperOS 4. Here the panel will be frosted.")));
         if (!look.solid()) c.addView(ui.slider(ui.t("Прозрачность", "Transparency"), "%", 100, 5, look.transparency, v -> slide(() -> look.transparency = v)));
         else {
             View strength = ui.slider(ui.t("Плотность цвета", "Colour strength"), "%", 100, 5, look.tintShare, v -> slide(() -> look.tintShare = v)), whole = ui.slider(ui.t("Непрозрачность всей панели", "Opacity of the whole panel"), "%", 20, 100, 5, look.opacity, v -> slide(() -> look.opacity = v));

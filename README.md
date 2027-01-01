@@ -2,7 +2,7 @@
 
 Double-tap the navigation pill (the gesture bar at the bottom of the screen), and a panel with quick settings, music and app shortcuts slides up over your app. Volume and brightness are right under your thumb.
 
-- Your look: soft, liquid or frosted glass, or your own colors. Choose the tiles, their shape and the panel height.
+- Your look: Xiaomi, liquid or frosted glass, or your own colors. Choose the tiles, their shape and the panel height.
 - No accessibility service and no internet permission.
 - Each permission is requested only when you add something that needs it.
 
@@ -34,13 +34,16 @@ Subter installs as `com.miui.voiceassist`, because HyperOS only sends the double
 
 - Double-tap the pill to open the panel, or to launch a single action or app directly.
 - Tiles: home, previous app, app info, notification shade, quick settings, media controls, volume, ringer mode, Do Not Disturb, auto-rotate, auto-brightness, screen lock, Wi-Fi, Bluetooth, camera, timers, keyboard picker, voice assistant, and any installed app.
-- Long-press a tile to open its system settings.
-- Optional extras: now playing, volume and brightness sliders, dark theme and reading mode buttons.
+- Tiles come in three sizes: regular, wide and large. Pick a ready layout or size each tile yourself.
+- Long-press a tile to open its system settings. For app tiles you can switch this to opening the app in a floating window.
+- Optional extras: now playing, volume and brightness sliders, dark theme and reading mode buttons, a system monitor (CPU load and temperature, memory, storage).
+- If you use [Tempus](https://github.com/Roman-breaks-everything/tempus-screen-time) 5.15 or newer, the panel shows the time left in its groups.
+- Put the tiles and the extras in any order.
 - Close the panel by swiping it down, tapping outside, pressing back, or double-tapping the pill again.
 
 ## Customization
 
-- Four styles: Soft glass, Liquid glass, Frosted glass, and Custom with your own color, blur, grain and opacity.
+- Four styles: Xiaomi glass, Liquid glass, Frosted glass, and Custom with your own color, blur, grain and opacity.
 - App icons can be monochrome to match the tiles, muted, or full color.
 - Icon sets, tile shape, corner radius, accent colors, panel height, animations.
 
@@ -99,6 +102,7 @@ Each permission is requested only when you add something that needs it.
 - The glass effects use hidden HyperOS APIs. If a system update breaks them, the panel falls back to a solid color.
 - While dark mode is on by the HyperOS schedule, apps can't turn it off, so the dark theme button opens the system setting instead.
 - Apps can't toggle reading mode, so that button opens the system setting too.
+- The system monitor shows what the phone lets apps read. Where CPU load is hidden, it is estimated from core speeds and marked with `~`; where CPU sensors are hidden, the battery temperature is shown instead. Tested on a Xiaomi 14 Ultra.
 - Banking apps and some system screens hide overlays. There the panel opens as a regular screen, slightly slower. Not tested with banking apps.
 
 ## Build

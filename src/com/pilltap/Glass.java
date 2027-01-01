@@ -98,7 +98,7 @@ final class Glass {
         v.setClipToOutline(false); call(View.class, v, "setMiGlass", new Class<?>[]{float[].class}, (Object) params);
     }
 
-    /** One tile. Soft glass gives every tile its own small glass, as the HyperOS control centre does; Apple forbids glass on glass, so liquid tiles are flat. */
+    /** One tile. Xiaomi glass gives every tile its own small glass, as the HyperOS control centre does; Apple forbids glass on glass, so liquid tiles are flat. */
     static boolean plate(View v, Look k, boolean dark, boolean on) {
         if (!blurs()) return false;
         try {

@@ -1,5 +1,6 @@
 package com.pilltap;
 
+import android.app.ActivityManager;
 import android.content.*;
 import android.content.res.ColorStateList;
 import android.database.ContentObserver;
@@ -25,31 +26,44 @@ final class Blocks {
     enum Kind {
         MUSIC(Actions.Need.NOTES, "Сейчас играет", "Now playing", "Трек, пауза и переключение. Видно, пока открыт плеер", "Track, pause and skip. Shown while a player is open"),
         VOLUME(Actions.Need.NONE, "Громкость", "Volume", "Ползунок звука музыки и видео", "Slider for music and video sound"),
-        BRIGHTNESS(Actions.Need.SETTINGS, "Яркость", "Brightness", "Ползунок, тёмная тема и режим чтения", "Slider, dark theme and reading mode");
+        BRIGHTNESS(Actions.Need.SETTINGS, "Яркость", "Brightness", "Ползунок, тёмная тема и режим чтения", "Slider, dark theme and reading mode"),
+        STATUS(Actions.Need.NONE, "Системный монитор", "System monitor", "Загрузка и температура процессора, занятая память и хранилище", "Processor load and temperature, used memory and storage"),
+        TEMPUS(Actions.Need.NONE, "Tempus", "Tempus", "Сколько времени осталось в группах Tempus", "Time left in the groups of Tempus");
         final Actions.Need need; private final String ru, en, aboutRu, aboutEn;
         Kind(Actions.Need need, String ru, String en, String aboutRu, String aboutEn) { this.need = need; this.ru = ru; this.en = en; this.aboutRu = aboutRu; this.aboutEn = aboutEn; }
         String title(Context c) { return Lang.t(c, ru, en); }
         String about(Context c) { return Lang.t(c, aboutRu, aboutEn); }
         boolean on(Context c) { return on(Actions.prefs(c)); }
-        boolean on(SharedPreferences p) { return p.getBoolean("block_" + name(), true); }
+        boolean on(SharedPreferences p) { return p.getBoolean("block_" + name(), this != STATUS); } // the status line is off until asked for
         void set(Context c, boolean on) { set(Actions.prefs(c), on); }
         void set(SharedPreferences p, boolean on) { p.edit().putBoolean("block_" + name(), on).apply(); }
     }
+    /** From top to bottom: the three blocks and the tiles among them. Anything missing or unknown in the saved line is put right. */
+    static List<String> order(SharedPreferences p) {
+        List<String> all = java.util.Arrays.asList("MUSIC", "TILES", "VOLUME", "BRIGHTNESS", "STATUS", "TEMPUS"), r = new java.util.ArrayList<>();
+        for (String s : p.getString("order", "").split(",")) if (all.contains(s) && !r.contains(s)) r.add(s);
+        for (String s : all) if (!r.contains(s)) r.add(s);
+        return r;
+    }
+    static void setOrder(SharedPreferences p, List<String> order) { p.edit().putString("order", String.join(",", order)).apply(); }
+    static String orderName(Context c, String k) { return k.equals("TILES") ? Lang.t(c, "Плитки", "Tiles") : Kind.valueOf(k).title(c); }
     interface Host { /** Closes the menu, then runs. */ void leave(Runnable then); /** The height has changed. */ void resized(); /** Brightness at once, 0..1, or -1 to leave it to the phone: the system itself goes to a new value for many seconds. */ void shine(float level); }
 
     private final Ui ui; private final Look look; private final boolean dark; private final Host host; private final Context c;
-    private final int text, accent; final LinearLayout top, bottom;
+    private final int text, accent; final LinearLayout top, sound, shine, status, limits; private LinearLayout bottom; final List<String> order;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     Blocks(Ui ui, Look look, boolean dark, Host host, SharedPreferences p) {
         this.ui = ui; this.look = look; this.dark = dark; this.host = host; c = ui.c;
-        text = look.text(dark); accent = look.mark(c, dark); top = ui.column(); bottom = ui.column();
-        top.setPadding(ui.dp(12), 0, ui.dp(4), 0); bottom.setPadding(ui.dp(12), 0, ui.dp(12), 0);
+        text = look.text(dark); accent = look.mark(c, dark); top = ui.column(); sound = ui.column(); shine = ui.column(); status = ui.row(); limits = ui.column(); limits.setVisibility(View.GONE); order = order(p);
+        top.setPadding(ui.dp(12), 0, ui.dp(4), 0); sound.setPadding(ui.dp(12), 0, ui.dp(12), 0); shine.setPadding(ui.dp(12), 0, ui.dp(12), 0);
         if (Kind.MUSIC.on(p)) { if (Actions.granted(c, Actions.Need.NOTES)) player(); else ask(); }
-        if (Kind.VOLUME.on(p)) volume();
-        if (Kind.BRIGHTNESS.on(p)) brightness();
+        if (Kind.VOLUME.on(p)) { bottom = sound; volume(); }
+        if (Kind.BRIGHTNESS.on(p)) { bottom = shine; brightness(); }
+        if (Kind.STATUS.on(p)) status();
+        tempus = Kind.TEMPUS.on(p) && Limits.installed(c);
     }
-    boolean empty() { return bottom.getChildCount() == 0 && (top.getChildCount() == 0 || track != null && track.getVisibility() != View.VISIBLE); }
+    boolean empty() { return sound.getChildCount() == 0 && shine.getChildCount() == 0 && status.getChildCount() == 0 && (top.getChildCount() == 0 || track != null && track.getVisibility() != View.VISIBLE); }
     /** The track cannot be read without notification access: one line says so and leads to the permission. */
     private void ask() {
         TextView t = ui.text(ui.t("«Сейчас играет»: нужен доступ к уведомлениям", "Now playing needs notification access"), 14, text); t.setGravity(Gravity.CENTER_VERTICAL); t.setMinHeight(ui.dp(48)); t.setPadding(ui.dp(4), 0, ui.dp(4), 0);
@@ -58,13 +72,80 @@ final class Blocks {
 
     /** Listening only while the menu is on screen. */
     void start() {
-        c.getContentResolver().registerContentObserver(Settings.System.CONTENT_URI, true, watch); read();
+        c.getContentResolver().registerContentObserver(Settings.System.CONTENT_URI, true, watch); read(); if (ram != null) { main.removeCallbacks(tick); tick.run(); }
+        if (tempus) { listening = true; try { c.getContentResolver().registerContentObserver(Limits.GROUPS, false, told); } catch (RuntimeException e) { Log.w("PillTap", "Tempus gives no signal", e); } tempus(); }
         if (track != null) try { sessions().addOnActiveSessionsChangedListener(changed, listener()); pick(sessions().getActiveSessions(listener())); } catch (SecurityException e) { Log.w("PillTap", "no sessions", e); }
     }
     void stop() {
-        c.getContentResolver().unregisterContentObserver(watch);
+        c.getContentResolver().unregisterContentObserver(watch); main.removeCallbacks(tick);
+        if (tempus) { listening = false; c.getContentResolver().unregisterContentObserver(told); main.removeCallbacks(second); }
         if (track != null) { sessions().removeOnActiveSessionsChangedListener(changed); follow(null); }
     }
+
+    // --- status
+    private TextView ram, disk, cpu, heat, heatName;
+    /** Fresh numbers every two seconds while the menu is open. */
+    private final Runnable tick = new Runnable() { @Override public void run() { measure(); main.postDelayed(this, 2000); } };
+    /** Four readings in a row, as system monitors give them: processor load, memory and storage as used of total, temperature of what is named. */
+    private void status() {
+        status.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(12)); // text has no air of its own, unlike a slider
+        cpu = reading(ui.t("ЦП", "CPU")); ram = reading(ui.t("ОЗУ", "RAM")); disk = reading(ui.t("Хранилище", "Storage")); heat = reading(""); heatName = (TextView) ((ViewGroup) heat.getParent()).getChildAt(0);
+        Status.load(); measure(); // the load is a difference between two looks: the first one only starts the count
+    }
+    private TextView reading(String name) {
+        LinearLayout l = ui.column(); l.setGravity(Gravity.CENTER_HORIZONTAL); TextView n = ui.text(name, 12, Look.alpha(text, .72f)); n.setMaxLines(1); n.setGravity(Gravity.CENTER); l.addView(n);
+        TextView v = ui.bold("", 14, text); v.setMaxLines(1); v.setGravity(Gravity.CENTER); v.setFontFeatureSettings("tnum"); l.addView(v); status.addView(l, Ui.fill()); return v; // digits of one width: the line does not twitch
+    }
+    private void measure() {
+        float load = Status.load(), pace = load < 0 ? Status.pace() : -1; boolean known = load >= 0 || pace >= 0;
+        if (known) cpu.setText((load >= 0 ? "" : "~") + Math.round((load >= 0 ? load : pace) * 100) + "%"); else if (!Status.counting()) shown(cpu, false); else if (cpu.length() == 0) cpu.setText("…"); // "~" marks a guess from the speed of the cores
+        ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo(); c.getSystemService(ActivityManager.class).getMemoryInfo(m);
+        long all = Math.max(m.totalMem, m.advertisedMem); ram.setText(of(all - m.availMem, all));
+        try {
+            long total, free;
+            try { android.app.usage.StorageStatsManager st = c.getSystemService(android.app.usage.StorageStatsManager.class); total = st.getTotalBytes(android.os.storage.StorageManager.UUID_DEFAULT); free = st.getFreeBytes(android.os.storage.StorageManager.UUID_DEFAULT); }
+            catch (java.io.IOException | RuntimeException e) { StatFs s = new StatFs(Environment.getDataDirectory().getPath()); total = s.getTotalBytes(); free = s.getAvailableBytes(); }
+            disk.setText(of(decimal(total - free), decimal(total)));
+        } catch (RuntimeException e) { shown(disk, false); }
+        float chip = Status.heat(); int t = Integer.MIN_VALUE;
+        if (Float.isNaN(chip)) { Intent b = c.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)); t = b == null ? Integer.MIN_VALUE : b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE); }
+        boolean any = !Float.isNaN(chip) || t != Integer.MIN_VALUE; shown(heat, any);
+        if (any) { heatName.setText(Float.isNaN(chip) ? ui.t("Батарея", "Battery") : ui.t("Темп. ЦП", "CPU temp")); heat.setText(Math.round(Float.isNaN(chip) ? t / 10f : chip) + " °C" + (Status.hot(c) ? ui.t(", горячо", ", hot") : "")); }
+        for (TextView v : new TextView[]{cpu, ram, disk, heat}) ((View) v.getParent()).setContentDescription(((TextView) ((ViewGroup) v.getParent()).getChildAt(0)).getText() + ": " + v.getText());
+    }
+    /** Storage is sold and named in decimal gigabytes, memory in binary ones. */
+    private static long decimal(long bytes) { return Math.round(bytes / 1e9 * 1073741824d); }
+    private String of(long used, long total) { return gb(used) + "/" + gb(total) + ui.t(" ГБ", " GB"); }
+    private static void shown(TextView v, boolean on) { ((View) v.getParent()).setVisibility(on ? View.VISIBLE : View.GONE); }
+    private String gb(long bytes) { float g = bytes / 1073741824f; String s = String.format(java.util.Locale.ROOT, g < 10 ? "%.1f" : "%.0f", g); return s.replace('.', ui.t(",", ".").charAt(0)); }
+
+    // --- Tempus
+    private boolean tempus, listening; private List<Limits.Group> groups; private final List<TextView> times = new java.util.ArrayList<>();
+    private final ContentObserver told = new ContentObserver(main) { @Override public void onChange(boolean self) { tempus(); } };
+    /** Tempus says the time once; the seconds between its signals are counted here. */
+    private final Runnable second = new Runnable() { @Override public void run() {
+        long now = System.currentTimeMillis(); boolean runs = false, ended = false;
+        for (int i = 0; i < groups.size(); i++) { Limits.Group g = groups.get(i); times.get(i).setText(Limits.text(ui, g, now)); runs |= g.counting; ended |= g.counting && g.left(now) == 0; said(i, now); }
+        if (ended) tempus(); else if (runs) main.postDelayed(this, 1000);
+    } };
+    /** The answer may have to wake Tempus, so the question is asked off the main thread. */
+    private void tempus() { Context a = c.getApplicationContext(); new Thread(() -> { List<Limits.Group> r = Limits.read(a); main.post(() -> { if (listening) limits(r); }); }, "tempus").start(); }
+    void limits(List<Limits.Group> r) {
+        main.removeCallbacks(second); boolean was = limits.getVisibility() == View.VISIBLE, now = r != null && !r.isEmpty(); int before = limits.getChildCount() == 0 ? 0 : times.size();
+        if (!now) { limits.setVisibility(View.GONE); if (was) host.resized(); return; }
+        if (before != r.size()) {
+            limits.removeAllViews(); times.clear(); limits.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(12)); LinearLayout row = null;
+            for (int i = 0; i < r.size(); i++) {
+                if (i % 4 == 0) { row = ui.row(); limits.addView(row, new LinearLayout.LayoutParams(-1, -2)); }
+                LinearLayout l = ui.column(); l.setGravity(Gravity.CENTER_HORIZONTAL); TextView n = ui.text("", 12, Look.alpha(text, .72f)); n.setMaxLines(1); n.setEllipsize(TextUtils.TruncateAt.END); n.setGravity(Gravity.CENTER); l.addView(n);
+                TextView v = ui.bold("", 14, text); v.setMaxLines(1); v.setGravity(Gravity.CENTER); v.setFontFeatureSettings("tnum"); l.addView(v); times.add(v); row.addView(l, Ui.fill());
+            }
+            limits.setContentDescription(null); ui.press(limits, ui.dp(12), () -> { Intent i = Limits.open(c); if (i != null) go(i); });
+        }
+        groups = r; for (int i = 0; i < r.size(); i++) ((TextView) ((ViewGroup) times.get(i).getParent()).getChildAt(0)).setText(r.get(i).name);
+        limits.setVisibility(View.VISIBLE); second.run(); if (!was || before != r.size()) host.resized();
+    }
+    private void said(int i, long now) { ((View) times.get(i).getParent()).setContentDescription("Tempus, " + groups.get(i).name + ": " + times.get(i).getText()); }
 
     // --- sliders
     private SeekBar vol, light; private boolean held; private Toggle read, auto;

@@ -19,14 +19,24 @@ final class Menu implements Blocks.Host {
     private final Context c; private final Shell shell; private final String trial; private final Look look; private final Ui ui; private final Blocks blocks;
     final Panel panel; final FrameLayout root; boolean leaving; private boolean listening;
 
+    /** "Back" by a swipe from the edge. Over the home screen HyperOS starts the gesture for this window and then always calls it off:
+     *  its launcher sees no app to go back from. A swipe called off far from where it began is therefore still a "back". */
+    final OnBackAnimationCallback swipe = new OnBackAnimationCallback() {
+        private float from = Float.NaN, at;
+        @Override public void onBackStarted(BackEvent e) { from = at = e.getTouchX(); }
+        @Override public void onBackProgressed(BackEvent e) { if (Float.isNaN(from)) from = e.getTouchX(); at = e.getTouchX(); }
+        @Override public void onBackCancelled() { boolean far = Math.abs(at - from) > ui.dp(40); from = Float.NaN; if (far) hide(); } // the finger came back to the edge: the person changed their mind
+        @Override public void onBackInvoked() { from = Float.NaN; hide(); }
+    };
+
     /** @param trial class name of the settings screen that shows unsaved settings, or null */
     Menu(Context c, String trial, boolean appear, Shell shell) {
         this.c = c; this.shell = shell; this.trial = trial; SharedPreferences p = trial == null ? Actions.prefs(c) : Draft.of(c);
         look = Look.of(p).fit(); boolean dark = look.dark(c); ui = new Ui(c); List<String> ids = Actions.menu(p); Context app = c.getApplicationContext();
         blocks = new Blocks(ui, look, dark, this, p);
-        panel = new Panel(c, look, dark, ids, true, id -> leave(() -> { if (trial == null) Actions.run(app, id); }), id -> leave(() -> { if (trial == null) Actions.settings(app, id); }), blocks);
+        panel = new Panel(c, look, dark, ids, Actions.sizes(p), true, id -> leave(() -> { if (trial == null) Actions.run(app, id); }), id -> leave(() -> { if (trial != null) return; if (id.startsWith("app:") && Actions.holdFloats(app)) Actions.floating(app, id); else Actions.settings(app, id); }), blocks);
         root = new FrameLayout(c) {
-            private OnBackInvokedDispatcher back; private final OnBackInvokedCallback hide = Menu.this::hide;
+            private OnBackInvokedDispatcher back; private final OnBackInvokedCallback hide = swipe;
             @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); back = findOnBackInvokedDispatcher(); if (back != null) back.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, hide); }
             @Override protected void onDetachedFromWindow() { if (back != null) back.unregisterOnBackInvokedCallback(hide); super.onDetachedFromWindow(); }
             @Override public boolean dispatchKeyEvent(KeyEvent e) { if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) { if (e.getAction() == KeyEvent.ACTION_UP) hide(); return true; } return super.dispatchKeyEvent(e); }
@@ -79,7 +89,7 @@ final class Menu implements Blocks.Host {
 
     @Override public void resized() {
         if (panel == null || panel.getParent() == null) return;
-        DisplayMetrics m = c.getResources().getDisplayMetrics(); int width = Math.min(m.widthPixels - ui.dp(20), ui.dp(420)), max = (int) (m.heightPixels * .8f);
+        DisplayMetrics m = c.getResources().getDisplayMetrics(); int width = Panel.width(c), max = (int) (m.heightPixels * .8f);
         panel.maxHeight = max; panel.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(max, View.MeasureSpec.AT_MOST));
         FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) panel.getLayoutParams(); p.width = width; p.height = Math.min(panel.getMeasuredHeight(), max);
         p.bottomMargin = Math.min(ui.dp(24) + m.heightPixels * look.height / 100, Math.max(ui.dp(24), m.heightPixels - p.height - ui.dp(40))); panel.setLayoutParams(p);

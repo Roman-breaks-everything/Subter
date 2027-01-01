@@ -103,25 +103,61 @@ public class SettingsActivity extends Activity {
         LinearLayout c = ui.card(l, null); c.setPadding(ui.dp(6), ui.dp(12), ui.dp(6), ui.dp(12));
         ui.heading(c, ui.t("Плитки", "Tiles")).setPadding(ui.dp(10), ui.dp(4), 0, ui.dp(8));
         grid = new GridLayout(this); grid.setColumnCount(Panel.columns(this)); c.addView(grid);
+        Map<String, Integer> sizes = Actions.sizes(draft); boolean mixed = false; for (String id : m) mixed |= sizes.getOrDefault(id, 1) != 1;
+        int cell = mixed ? (getResources().getDisplayMetrics().widthPixels - ui.dp(40)) / grid.getColumnCount() : 0; // the page and the card take 20 dp on each side
         for (String id : m) {
-            View v = tile(shown, look, id); if (v == null) continue;
+            int size = sizes.getOrDefault(id, 1); View v = size == 1 ? tile(shown, look, id) : Panel.tile(ui, shown, ui.dark, id, size); if (v == null) continue;
             ui.press(v, ui.dp(16), () -> tileSheet(id));
             v.setOnLongClickListener(x -> { x.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); return x.startDragAndDrop(null, new View.DragShadowBuilder(x), x, 0); });
-            Panel.add(grid, v);
+            Panel.add(grid, v, size, cell);
         }
         LinearLayout add = ui.column(); add.setGravity(Gravity.CENTER_HORIZONTAL); add.setPadding(0, ui.dp(7), 0, ui.dp(7));
         ImageView plus = ui.icon(R.drawable.ic_plus, ui.dim, 50); plus.setPadding(ui.dp(13), ui.dp(13), ui.dp(13), ui.dp(13));
         android.graphics.drawable.GradientDrawable g = Ui.round(0, 0); g.setCornerRadii(look.corners(ui.dp(50))); g.setStroke(ui.dp(2), ui.dim, ui.dp(5), ui.dp(4)); plus.setBackground(g);
         add.addView(plus); TextView t = ui.text(ui.t("Добавить", "Add"), 12, ui.text); t.setGravity(Gravity.CENTER); t.setPadding(0, ui.dp(5), 0, 0); add.addView(t);
-        ui.press(add, ui.dp(16), () -> Picker.show(this, true, this::addTiles)); Panel.add(grid, add);
+        ui.press(add, ui.dp(16), () -> Picker.show(this, true, this::addTiles)); Panel.add(grid, add, 1, cell);
         bin = ui.text("", 14, ui.dim); bin.setGravity(Gravity.CENTER); bin.setMinHeight(ui.dp(60)); bin.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
         c.addView(bin, new LinearLayout.LayoutParams(-1, -2)); binText(m.isEmpty());
         grid.setOnDragListener(this::drag); bin.setOnDragListener(this::drag);
+        LinearLayout lay = ui.card(l, ui.t("Расположение", "Layout"));
+        lay.addView(ui.link(R.drawable.ic_layout_grid, ui.t("Схема", "Scheme"), ui.t("Сетка, блоки или крупные плитки", "Grid, blocks or large tiles"), () -> ui.radio(ui.t("Схема расположения", "Layout scheme"),
+                new String[]{"grid", "blocks", "large"}, new String[]{ui.t("Сетка: все плитки обычные", "Grid: all tiles ordinary"), ui.t("Блоки: две широкие, потом четыре обычные", "Blocks: two wide, then four ordinary"), ui.t("Крупные: большая и две широкие, остальные обычные", "Large: one large and two wide, the rest ordinary")},
+                "", x -> { Actions.scheme(draft, x); draw(); })));
+        drawOrder(ui.card(l, ui.t("Порядок в панели", "Order in the panel")));
         drawBlocks(ui.card(l, ui.t("Рядом с плитками", "Next to the tiles")));
         ui.card(l, null).addView(designLine());
     }
+    /** What goes above what: the tiles, the track and the two sliders. Hold and drag a line, or use the arrows. */
+    private void drawOrder(LinearLayout l) {
+        List<String> order = Blocks.order(draft); LinearLayout list = ui.column(); l.addView(list);
+        if (!Limits.installed(this)) order.remove("TEMPUS"); // nothing to place without Tempus; the saved line gets it back at the end
+        for (int i = 0; i < order.size(); i++) {
+            String k = order.get(i); int at = i; LinearLayout arrows = ui.row(); arrows.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
+            for (int step : new int[]{-1, 1}) {
+                ImageView a = ui.icon(R.drawable.ic_chevron_left, ui.text, 48); a.setPadding(ui.dp(13), ui.dp(13), ui.dp(13), ui.dp(13)); a.setRotation(step < 0 ? 90 : -90);
+                boolean can = at + step >= 0 && at + step < order.size(); a.setAlpha(can ? 1 : .3f); a.setEnabled(can);
+                a.setContentDescription(Blocks.orderName(this, k) + (step < 0 ? ui.t(": выше", ": up") : ui.t(": ниже", ": down")));
+                ui.press(a, ui.dp(24), () -> { List<String> n = new ArrayList<>(order); Collections.swap(n, at, at + step); Blocks.setOrder(draft, n); draw(); }); arrows.addView(a);
+            }
+            LinearLayout row = ui.line(null, Blocks.orderName(this, k), null, arrows, null); row.setTag(k);
+            row.setOnLongClickListener(x -> { x.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); return x.startDragAndDrop(null, new View.DragShadowBuilder(x), x, 0); });
+            list.addView(row);
+        }
+        list.setOnDragListener((on, e) -> {
+            if (!(e.getLocalState() instanceof View) || ((View) e.getLocalState()).getParent() != list) return false; View v = (View) e.getLocalState();
+            switch (e.getAction()) {
+                case DragEvent.ACTION_DRAG_STARTED: v.setAlpha(.2f); break;
+                case DragEvent.ACTION_DRAG_LOCATION:
+                    for (int i = 0; i < list.getChildCount(); i++) { View o = list.getChildAt(i); if (o != v && e.getY() >= o.getTop() && e.getY() <= o.getBottom()) { list.removeView(v); list.addView(v, i); break; } } break;
+                case DragEvent.ACTION_DRAG_ENDED: main.post(() -> { List<String> n = new ArrayList<>(); for (int i = 0; i < list.getChildCount(); i++) n.add((String) list.getChildAt(i).getTag()); Blocks.setOrder(draft, n); draw(); }); break;
+            }
+            return true;
+        });
+        l.addView(ui.hint(ui.t("Сверху вниз. Удержи строку и перетащи или нажимай стрелки.", "From top to bottom. Hold a line and drag it, or use the arrows.")));
+    }
     private void drawBlocks(LinearLayout l) {
         for (Blocks.Kind k : Blocks.Kind.values()) {
+            if (k == Blocks.Kind.TEMPUS && !Limits.installed(this)) continue;
             boolean on = k.on(draft), ok = Actions.granted(this, k.need); Switch s = new Switch(this); s.setChecked(on); s.setClickable(false); s.setFocusable(false); s.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             s.setLayoutParams(new LinearLayout.LayoutParams(-2, -2)); s.setThumbTintList(android.content.res.ColorStateList.valueOf(on ? ui.accent : ui.dim)); s.setTrackTintList(android.content.res.ColorStateList.valueOf(on ? ui.accent : ui.dim));
             LinearLayout v = ui.line(null, k.title(this), on && !ok ? ui.t("Нужно разрешение: ", "Permission needed: ") + Actions.needName(this, k.need) : k.about(this), s,
@@ -161,7 +197,7 @@ public class SettingsActivity extends Activity {
         for (int i = 0; i < grid.getChildCount() - 1; i++) {
             View o = grid.getChildAt(i);
             if (o == v || x < o.getLeft() || x > o.getRight() || y < o.getTop() || y > o.getBottom()) continue;
-            grid.removeView(v); grid.addView(v, i); return;
+            GridLayout.LayoutParams p = (GridLayout.LayoutParams) v.getLayoutParams(); grid.removeView(v); grid.addView(v, i, p); return;
         }
     }
     private void dropped(View v) {
@@ -192,6 +228,9 @@ public class SettingsActivity extends Activity {
             l.addView(ui.link(R.drawable.ic_palette, ui.t("Значок", "Icon"), names[Math.max(0, Arrays.asList(ids).indexOf(now))], () -> { d[0].dismiss();
                 ui.radio(ui.t("Значок", "Icon"), ids, names, now, x -> { if (x.isEmpty()) k.own.remove(pkg); else k.own.put(pkg, x); k.save(draft); draw(); }); }));
         }
+        { String[] ids = {"1", "2", "4"}, names = {ui.t("Обычная", "Ordinary"), ui.t("Широкая: значок и название в строку", "Wide: icon and name in a row"), ui.t("Большая: два на два", "Large: two by two")}; String now = String.valueOf(Actions.sizes(draft).getOrDefault(id, 1));
+            l.addView(ui.link(R.drawable.ic_layout_grid, ui.t("Размер", "Size"), names[Math.max(0, Arrays.asList(ids).indexOf(now))], () -> { d[0].dismiss();
+                ui.radio(ui.t("Размер плитки", "Tile size"), ids, names, now, x -> { Actions.setSize(draft, id, Integer.parseInt(x)); draw(); }); })); }
         if (i > 0) l.addView(ui.line(ui.icon(R.drawable.ic_arrow_left, ui.text, 22), ui.t("Подвинуть назад", "Move back"), null, null, () -> { d[0].dismiss(); Collections.swap(m, i, i - 1); save(m); tileSheet(id); }));
         if (i < m.size() - 1) l.addView(ui.line(ui.icon(R.drawable.ic_arrow_right, ui.text, 22), ui.t("Подвинуть вперёд", "Move forward"), null, null, () -> { d[0].dismiss(); Collections.swap(m, i, i + 1); save(m); tileSheet(id); }));
         LinearLayout del = ui.line(ui.icon(R.drawable.ic_trash, ui.red, 22), ui.t("Убрать из меню", "Remove from menu"), null, null, () -> { d[0].dismiss(); remove(id); });
@@ -224,6 +263,8 @@ public class SettingsActivity extends Activity {
     private void drawSettings(LinearLayout l) {
         LinearLayout c = ui.card(l, null);
         String now = Actions.prefs(this).getString("lang", "auto"); String[] ids = {"auto", "ru", "en"}, names = {ui.t("Как в системе", "System default"), "Русский", "English"};
+        { String[] hi = {"info", "float"}, hn = {ui.t("Сведения о приложении", "App info"), ui.t("Плавающее окно", "Floating window")}; String hold = Actions.prefs(this).getString("hold", "info");
+          c.addView(ui.link(R.drawable.ic_apps, ui.t("Удержание плитки приложения", "Holding an app tile"), hn[Math.max(0, Arrays.asList(hi).indexOf(hold))], () -> ui.radio(ui.t("Удержание плитки приложения", "Holding an app tile"), hi, hn, hold, id -> { Actions.prefs(this).edit().putString("hold", id).apply(); draw(); }))); }
         c.addView(ui.link(R.drawable.ic_language, ui.t("Язык", "Language"), names[Math.max(0, Arrays.asList(ids).indexOf(now))], () -> ui.radio(ui.t("Язык", "Language"), ids, names, now, id -> {
             Actions.prefs(this).edit().putString("lang", id).commit(); if (Lang.t(this, "ru", "en").equals(language)) draw(); else recreate(); })));
 
@@ -241,7 +282,9 @@ public class SettingsActivity extends Activity {
         if (needs.isEmpty()) p.addView(ui.hint(ui.t("Выбранным действиям разрешения не нужны.", "The actions you picked need no permissions.")));
         else if (all) p.addView(ui.hint(ui.t("Всё нужное выдано, действия сработают без вопросов.", "Everything needed is allowed.")));
 
-        ui.card(l, null).addView(ui.link(R.drawable.ic_info_circle, ui.t("О приложении", "About"), ui.t("Версия, значки и лицензия", "Version, icons and licence"), () -> startActivity(new Intent(this, AboutActivity.class))));
+        LinearLayout app = ui.card(l, null);
+        app.addView(ui.link(R.drawable.ic_refresh, ui.t("Что нового", "What’s new"), ui.t("Изменения по версиям", "Changes by version"), () -> startActivity(new Intent(this, ChangesActivity.class))));
+        app.addView(ui.link(R.drawable.ic_info_circle, ui.t("О приложении", "About"), ui.t("Версия, значки и лицензия", "Version, icons and licence"), () -> startActivity(new Intent(this, AboutActivity.class))));
     }
 
     /** Says what happened and lets it be undone. */

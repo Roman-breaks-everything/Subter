@@ -16,7 +16,7 @@ final class Look {
     static final Map<String, Tone> TONES = new LinkedHashMap<>();
     static final Map<String, String[]> SHAPES = new LinkedHashMap<>();
     static {
-        STYLES.put("hyper", new Style("Мягкое стекло", "Soft glass", 85, 32));
+        STYLES.put("hyper", new Style("Стекло Xiaomi", "Xiaomi glass", 85, 32));
         STYLES.put("liquid", new Style("Жидкое стекло", "Liquid glass", 80, 36));
         STYLES.put("frost", new Style("Матовое стекло", "Frosted glass", 100, 28));
         STYLES.put("solid", new Style("Свой стиль", "Custom", 0, 28));
