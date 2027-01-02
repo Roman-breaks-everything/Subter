@@ -60,9 +60,9 @@ final class Panel extends FrameLayout {
             LinearLayout v = tile(ui, look, dark, id, size); if (v == null) continue;
             if (live) state(ui, look, dark, id, v); // the live menu, not the preview
             if (live && size != 1) { // a card lies on the material of the theme, not on a grey of its own
-                v.setBackground(null); FrameLayout w = new FrameLayout(getContext()); w.addView(new Plate(getContext(), look, dark).round(ui.dp(18)), new LayoutParams(-1, -1)); w.addView(v, new LayoutParams(-1, -1)); add(grid, w, size, cell);
+                v.setBackground(null); FrameLayout w = new FrameLayout(getContext()); w.addView(new Plate(getContext(), look, dark).round(ui.dp(look.inner(18))), new LayoutParams(-1, -1)); w.addView(v, new LayoutParams(-1, -1)); add(grid, w, size, cell);
             } else add(grid, v, size, cell);
-            if (!id.equals("monitor")) ui.press(v, ui.dp(16), () -> tap.on(id)); // it only shows
+            if (!id.equals("monitor")) ui.press(v, ui.dp(size == 1 ? 16 : look.inner(18)), () -> tap.on(id)); // it only shows
             if (hold != null) { v.setOnLongClickListener(x -> { hold.on(id); return true; }); holdLabel(v); }
         }
     }
@@ -136,14 +136,14 @@ final class Panel extends FrameLayout {
     static LinearLayout tile(Ui ui, Look look, boolean dark, String id, int size) {
         if (size != 1 && Actions.shows(id)) { // the list itself is put in by Blocks while the menu is open; here is the plate and, for the settings, the name
             if (id.equals("tempus") && !Limits.installed(ui.c)) return null;
-            LinearLayout l = ui.column(); l.setTag(id); l.setTag(R.id.size, size); l.setBackground(Ui.round(Look.alpha(look.text(dark), .08f), ui.dp(18))); // seen in the settings; in the menu a plate of the material of the theme takes its place l.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout l = ui.column(); l.setTag(id); l.setTag(R.id.size, size); l.setBackground(Ui.round(Look.alpha(look.text(dark), .08f), ui.dp(look.inner(18)))); // seen in the settings; in the menu a plate of the material of the theme takes its place l.setGravity(Gravity.CENTER_VERTICAL);
             l.setPadding(ui.dp(12), ui.dp(9), ui.dp(12), ui.dp(9)); l.setMinimumHeight(ui.dp(size == 4 ? 130 : 62)); String name = Actions.title(ui.c, id);
             TextView t = ui.strong(name, 12, look.text(dark)); t.setMaxLines(2); l.addView(t); l.setContentDescription(name); return l;
         }
         if (size != 1) {
             boolean big = size == 4; View pic = picture(ui, look, dark, id, null, look.accent(ui.c, dark), big ? 56 : 44); if (pic == null) return null;
             String name = Actions.title(ui.c, id);
-            LinearLayout l = big ? ui.column() : ui.row(); l.setTag(id); l.setTag(R.id.size, size); l.setBackground(Ui.round(Look.alpha(look.text(dark), .08f), ui.dp(18))); // seen in the settings; in the menu a plate of the material of the theme takes its place
+            LinearLayout l = big ? ui.column() : ui.row(); l.setTag(id); l.setTag(R.id.size, size); l.setBackground(Ui.round(Look.alpha(look.text(dark), .08f), ui.dp(look.inner(18)))); // seen in the settings; in the menu a plate of the material of the theme takes its place
             l.setPadding(ui.dp(big ? 12 : 10), ui.dp(big ? 12 : 9), ui.dp(8), ui.dp(big ? 12 : 9)); l.setMinimumHeight(ui.dp(big ? 130 : 62)); l.addView(pic); // two wide tiles and the gap between them
             LinearLayout texts = ui.column(); texts.setPadding(big ? 0 : ui.dp(9), 0, 0, 0); if (big) texts.setGravity(Gravity.BOTTOM);
             TextView t = ui.strong(name, 12, look.text(dark)); t.setMaxLines(2); texts.addView(t); // one text size in the whole panel

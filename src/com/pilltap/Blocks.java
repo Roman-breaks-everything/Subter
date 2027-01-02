@@ -92,7 +92,7 @@ final class Blocks {
     private final Runnable tick = new Runnable() { @Override public void run() { measure(); main.postDelayed(this, 2000); } };
     /** A card of the same material as the track of a slider. Inside is a list: the name on the left, the number on the right. */
     private LinearLayout card(LinearLayout into, int minDp) {
-        into.setPadding(ui.dp(12), ui.dp(3), ui.dp(12), ui.dp(3)); FrameLayout f = new FrameLayout(c); Plate plate = new Plate(c, look, dark).round(ui.dp(18)); f.addView(plate, new FrameLayout.LayoutParams(-1, -1)); // the material of the theme, as under the sliders
+        into.setPadding(ui.dp(12), ui.dp(3), ui.dp(12), ui.dp(3)); FrameLayout f = new FrameLayout(c); Plate plate = new Plate(c, look, dark).round(ui.dp(look.inner(18))); f.addView(plate, new FrameLayout.LayoutParams(-1, -1)); // the material of the theme, as under the sliders
         LinearLayout l = ui.row(); l.setPadding(ui.dp(12), ui.dp(11), ui.dp(12), ui.dp(11)); l.setMinimumHeight(ui.dp(minDp)); f.addView(l, new FrameLayout.LayoutParams(-1, -1));
         into.addView(f, new LinearLayout.LayoutParams(-1, -2)); if (into.isAttachedToWindow()) plate.material(); // a card made after the panel got its glass
         return l;
@@ -175,7 +175,7 @@ final class Blocks {
         if (tempusBlock && before != r.size()) {
             limits.removeAllViews(); times.clear(); LinearLayout card = card(limits, 40), left = column(card), right = r.size() > 1 ? column(card) : null;
             for (int i = 0; i < r.size(); i++) times.add(line(i % 2 == 0 ? left : right, ""));
-            ui.press(card, ui.dp(18), () -> { Intent i = Limits.open(c); if (i != null) go(i); });
+            ui.press(card, ui.dp(look.inner(18)), () -> { Intent i = Limits.open(c); if (i != null) go(i); });
         }
         groups = r; for (int i = 0; i < times.size(); i++) nameOf(times.get(i)).setText(r.get(i).name);
         if (tempusBlock) limits.setVisibility(View.VISIBLE); second.run(); if (tempusBlock && (!was || before != r.size())) host.resized();
@@ -242,13 +242,13 @@ final class Blocks {
     }
     private LinearLayout.LayoutParams slot() { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ui.dp(48), 1); p.setMargins(ui.dp(6), 0, ui.dp(4), 0); return p; }
     private View track(SeekBar s) {
-        FrameLayout f = new FrameLayout(c); Plate back = new Plate(c, look, dark).round(ui.dp(20)); FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-1, ui.dp(40), Gravity.CENTER_VERTICAL); f.addView(back, p);
+        FrameLayout f = new FrameLayout(c); Plate back = new Plate(c, look, dark).round(ui.dp(look.inner(20))); FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-1, ui.dp(40), Gravity.CENTER_VERTICAL); f.addView(back, p);
         FrameLayout in = new FrameLayout(c); in.addView(s, new FrameLayout.LayoutParams(-1, ui.dp(48), Gravity.CENTER)); f.addView(in, new FrameLayout.LayoutParams(-1, -1)); return f;
     }
     /** A thick capsule of the same material as the tiles; the filled part looks like a tile that is on. */
     private SeekBar bar(String name, int min, int max, Ui.Slide cb) {
         SeekBar s = new SeekBar(c); s.setMin(min); s.setMax(max); s.setContentDescription(name); s.setSplitTrack(false); s.setThumb(null); s.setBackground(null); s.setPadding(0, 0, 0, 0);
-        android.graphics.drawable.GradientDrawable full = Ui.round(look.on(c, dark), ui.dp(20)); android.graphics.drawable.ClipDrawable part = new android.graphics.drawable.ClipDrawable(full, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL);
+        android.graphics.drawable.GradientDrawable full = Ui.round(look.on(c, dark), ui.dp(look.inner(20))); android.graphics.drawable.ClipDrawable part = new android.graphics.drawable.ClipDrawable(full, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL);
         android.graphics.drawable.LayerDrawable all = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{part}); all.setId(0, android.R.id.progress); s.setProgressDrawable(all); s.setMinHeight(ui.dp(40)); s.setMaxHeight(ui.dp(40));
         s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar b, int v, boolean user) { if (user) try { cb.on(v); } catch (RuntimeException e) { Log.w("PillTap", name, e); } }
@@ -282,7 +282,7 @@ final class Blocks {
 
     private void player() {
         track = ui.row(); track.setPadding(0, 0, 0, ui.dp(6)); track.setVisibility(View.GONE); top.addView(track);
-        LinearLayout open = ui.row(); open.setMinimumHeight(ui.dp(48)); art = new ImageView(c); art.setScaleType(ImageView.ScaleType.CENTER_CROP); art.setBackground(Ui.round(look.tile(c, dark), ui.dp(10))); art.setClipToOutline(true);
+        LinearLayout open = ui.row(); open.setMinimumHeight(ui.dp(48)); art = new ImageView(c); art.setScaleType(ImageView.ScaleType.CENTER_CROP); art.setBackground(Ui.round(look.tile(c, dark), ui.dp(look.inner(10)))); art.setClipToOutline(true);
         open.addView(art, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44))); LinearLayout names = ui.column(); names.setPadding(ui.dp(10), 0, ui.dp(4), 0);
         names.addView(song = line(ui.bold("", 14, text))); names.addView(artist = line(ui.text("", 12, text))); open.addView(names, Ui.fill()); track.addView(open, Ui.fill());
         ui.press(open, ui.dp(10), () -> { android.app.PendingIntent p = now == null ? null : now.getSessionActivity(); String pkg = now == null ? null : now.getPackageName(); Context a = c.getApplicationContext();

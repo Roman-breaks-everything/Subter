@@ -839,6 +839,13 @@ public class PillTapTest {
         Actions.scheme(app, p, "grid"); assertFalse(Actions.menu(p).contains("monitor")); assertTrue(Blocks.Kind.STATUS.on(p)); assertTrue(Actions.sizes(p).isEmpty());
         Blocks.Kind.STATUS.set(p, false);
     }
+    /** A square panel must not hold round cards and slider tracks. */
+    @Test public void innerCornersFollowThePanel() {
+        SharedPreferences p = Actions.prefs(app); p.edit().putString("style", "frost").remove("radius").commit(); Look k = Look.of(p);
+        assertEquals("at the radius of the style everything is as drawn", 18f, k.inner(18), .01f); k.radius = 44; assertEquals("a rounder panel does not swell them", 20f, k.inner(20), .01f);
+        k.radius = 14; assertEquals("half as round", 9f, k.inner(18), .01f); k.radius = 0; assertEquals(0f, k.inner(18), 0f); assertEquals(0f, k.inner(20), 0f);
+        p.edit().remove("style").commit();
+    }
     @Test public void withoutTempusThereIsNoBlockAndNoSettingForIt() {
         assertFalse(Limits.installed(app)); assertTrue(Blocks.order(Actions.prefs(app)).contains("TEMPUS"));
         SettingsActivity s = Robolectric.buildActivity(SettingsActivity.class).setup().get(); assertNull(find(s.findViewById(android.R.id.content), "Tempus"));

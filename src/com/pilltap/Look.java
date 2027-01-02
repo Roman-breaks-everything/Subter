@@ -84,6 +84,9 @@ final class Look {
     boolean covered() { return tintShare * opacity > 7500; }
     /** Materials whose edges catch light. */
     boolean lit() { return glass() || style.equals("frost"); }
+    /** The corners of what lies inside follow the corners of the panel: as round as drawn while the panel keeps the radius of its style,
+     *  and sharper in the same measure when the panel is made sharper. A square panel has square cards and slider tracks. */
+    float inner(float dp) { return dp * Math.min(1f, radius / (float) STYLES.get(style).radius); }
     void setStyle(String id) { style = id; transparency = STYLES.get(id).transparency; radius = STYLES.get(id).radius; }
     void reset() { setStyle("hyper"); shape = "circle"; icons = "line"; motion = "slide"; speed = 100; solidLight = SOLID_LIGHT[5]; solidDark = SOLID_DARK[5]; toneLight = toneDark = "plain"; apps = "mono"; own.clear(); tintShare = 70; blur = 40; tileBlur = noise = 0; opacity = 100; theme = "auto"; height = 4; }
 
