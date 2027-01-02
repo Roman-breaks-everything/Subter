@@ -839,6 +839,14 @@ public class PillTapTest {
         Actions.scheme(app, p, "grid"); assertFalse(Actions.menu(p).contains("monitor")); assertTrue(Blocks.Kind.STATUS.on(p)); assertTrue(Actions.sizes(p).isEmpty());
         Blocks.Kind.STATUS.set(p, false);
     }
+    /** A card stuck to the round buttons above it and hung far from the end of the panel: it looked shifted up. */
+    @Test public void aCardKeepsItsDistanceFromTheButtonsAndFromTheEndOfThePanel() {
+        SharedPreferences p = Actions.prefs(app); boolean sound = Blocks.Kind.VOLUME.on(p), shine = Blocks.Kind.BRIGHTNESS.on(p); p.edit().remove("order").commit(); Blocks.Kind.VOLUME.set(p, true); Blocks.Kind.BRIGHTNESS.set(p, true);
+        Blocks.Kind.STATUS.set(app, true); Panel panel = openMenu("rotate").panel; View v = panel.held.status; assertTrue(((ViewGroup) v).getChildCount() > 0);
+        panel.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        float d = app.getResources().getDisplayMetrics().density; assertEquals("below the buttons of the brightness", Math.round(8 * d), v.getPaddingTop()); assertEquals("the last block: the panel has its own edge", 0, v.getPaddingBottom());
+        Blocks.Kind.STATUS.set(app, false); Blocks.Kind.VOLUME.set(p, sound); Blocks.Kind.BRIGHTNESS.set(p, shine);
+    }
     /** A square panel must not hold round cards and slider tracks. */
     @Test public void innerCornersFollowThePanel() {
         SharedPreferences p = Actions.prefs(app); p.edit().putString("style", "frost").remove("radius").commit(); Look k = Look.of(p);

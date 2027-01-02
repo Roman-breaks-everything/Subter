@@ -17,13 +17,13 @@ final class Panel extends FrameLayout {
     interface Pull { void moved(float dy); void released(boolean away); }
 
     final GridLayout grid; final View pane, tint, grain; int maxHeight = Integer.MAX_VALUE; Pull pull; private ScrollView scroll;
-    private final Look look; private final boolean dark, behindWindow; private final Ui ui; private final Ui.Pick tap, hold; private final boolean live; private LinearLayout all;
+    private final Look look; private final boolean dark, behindWindow; private final Ui ui; private final Ui.Pick tap, hold; private final boolean live; private LinearLayout all; Blocks held;
     boolean glass;
 
     Panel(Context c, Look look, boolean dark, List<String> ids, boolean behindWindow, Ui.Pick tap, Ui.Pick hold, Blocks blocks) { this(c, look, dark, ids, null, behindWindow, tap, hold, blocks); }
     Panel(Context c, Look look, boolean dark, List<String> ids, Map<String, Integer> sizes, boolean behindWindow, Ui.Pick tap, Ui.Pick hold, Blocks blocks) {
         super(c);
-        this.look = look; this.dark = dark; this.behindWindow = behindWindow; this.tap = tap; this.hold = hold; live = blocks != null;
+        this.look = look; this.dark = dark; this.behindWindow = behindWindow; this.tap = tap; this.hold = hold; live = blocks != null; held = blocks;
         ui = new Ui(c); float r = ui.dp(look.glass() ? Math.max(2, look.radius) : look.radius); // glass with square corners loses its lens
         ViewOutlineProvider shape = new ViewOutlineProvider() {
             @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), r); }
@@ -95,9 +95,23 @@ final class Panel extends FrameLayout {
         return pulling;
     }
 
+    /** A card stands 8 from the round buttons and from another card, and as far from the end of the panel as from its sides: blocks come and go, so it is counted before each measure. */
+    private void space() {
+        if (held == null) return; java.util.List<View> shown = new java.util.ArrayList<>();
+        for (int i = 0; i < all.getChildCount(); i++) { View v = all.getChildAt(i); if (seen(v)) shown.add(v); }
+        for (int i = 0; i < shown.size(); i++) { View v = shown.get(i); if (v != held.status && v != held.limits) continue;
+            int top = ui.dp(gap(i == 0 ? null : shown.get(i - 1))), bottom = ui.dp(gap(i + 1 == shown.size() ? null : shown.get(i + 1)));
+            if (v.getPaddingTop() != top || v.getPaddingBottom() != bottom) v.setPadding(v.getPaddingLeft(), top, v.getPaddingRight(), bottom); }
+    }
+    private static boolean seen(View v) {
+        if (v.getVisibility() != VISIBLE) return false; if (!(v instanceof LinearLayout)) return true;
+        ViewGroup g = (ViewGroup) v; for (int i = 0; i < g.getChildCount(); i++) if (g.getChildAt(i).getVisibility() == VISIBLE) return true; return false;
+    }
+    /** What a card leaves on its own side of a neighbour: the track of the volume is 4 inside its row, the buttons of the brightness fill theirs. */
+    int gap(View next) { return next == null ? 0 : next == held.shine ? 8 : next == held.sound || next == held.status || next == held.limits ? 4 : 3; }
     /** The tiles decide the size; the material and the tint only fill it. */
     @Override protected void onMeasure(int w, int h) {
-        View tiles = all; if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED || MeasureSpec.getSize(h) > maxHeight) h = maxHeight == Integer.MAX_VALUE ? h : MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST); measureChild(tiles, w, h);
+        space(); View tiles = all; if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED || MeasureSpec.getSize(h) > maxHeight) h = maxHeight == Integer.MAX_VALUE ? h : MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST); measureChild(tiles, w, h);
         super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(tiles.getMeasuredHeight(), MeasureSpec.EXACTLY));
     }
 

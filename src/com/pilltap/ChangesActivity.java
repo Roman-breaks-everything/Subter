@@ -8,6 +8,9 @@ import android.widget.*;
 public class ChangesActivity extends Activity {
     /** Version, date, then pairs of lines: Russian, English. Order inside a version: what to do, what is gone or moved, what is new, what no longer breaks. */
     static final String[][] NOTES = {
+        {"3.15", "02.01.2027",
+            "Системный монитор и Tempus больше не прижаты к кнопкам яркости: зазоры между блоками выровнены при любом порядке.",
+            "System monitor and Tempus no longer stick to the brightness buttons: gaps between blocks are even in any order."},
         {"3.14", "02.01.2027",
             "Скругление углов панели теперь действует и внутри: карточки, широкие плитки и дорожки ползунков становятся острее вместе с панелью.",
             "The corner radius of the panel now works inside too: cards, wide tiles and slider tracks get sharper together with the panel.",
