@@ -14,6 +14,10 @@ final class Plate extends View {
     Plate round(float r) { radius = r; draw(); return this; }
 
     void on(boolean value) { on = value; draw(); if (attached) material(); }
+    /** A plate takes the size it is given and never asks for one: under a card it must not stretch the card to all the room there is. */
+    @Override protected void onMeasure(int w, int h) {
+        setMeasuredDimension(MeasureSpec.getMode(w) == MeasureSpec.EXACTLY ? MeasureSpec.getSize(w) : 0, MeasureSpec.getMode(h) == MeasureSpec.EXACTLY ? MeasureSpec.getSize(h) : 0);
+    }
     @Override protected void onSizeChanged(int w, int h, int a, int b) { super.onSizeChanged(w, h, a, b); draw(); }
     /** After the panel has its own material. */
     void material() {

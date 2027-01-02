@@ -8,6 +8,13 @@ import android.widget.*;
 public class ChangesActivity extends Activity {
     /** Version, date, then pairs of lines: Russian, English. Order inside a version: what to do, what is gone or moved, what is new, what no longer breaks. */
     static final String[][] NOTES = {
+        {"3.13", "02.01.2027",
+            "Карточки монитора и Tempus, широкие и большие плитки сделаны из материала темы, как дорожки ползунков. Серой заливки больше нет.",
+            "Monitor and Tempus cards, wide and large tiles now use the material of the theme, like slider tracks. No more grey fill.",
+            "Время групп Tempus в панели совпадает с самим Tempus до секунды.",
+            "Tempus times in the panel match Tempus itself to the second.",
+            "При нечётном числе групп Tempus строки двух колонок стоят на одних линиях.",
+            "With an odd number of Tempus groups the lines of the two columns stand on the same rows."},
         {"3.12", "02.01.2027",
             "«Системный монитор» и Tempus теперь карточки со списком: название слева, число справа.",
             "“System monitor” and Tempus are now cards with a list: the name on the left, the number on the right.",

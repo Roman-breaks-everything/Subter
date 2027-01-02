@@ -90,14 +90,16 @@ final class Blocks {
     private TextView ram, disk, cpu, heat, heatName;
     /** Fresh numbers every two seconds while the menu is open. */
     private final Runnable tick = new Runnable() { @Override public void run() { measure(); main.postDelayed(this, 2000); } };
-    /** A card on the plate of the wide tiles. Inside is a list: the name on the left, the number on the right. */
+    /** A card of the same material as the track of a slider. Inside is a list: the name on the left, the number on the right. */
     private LinearLayout card(LinearLayout into, int minDp) {
-        into.setPadding(ui.dp(12), ui.dp(3), ui.dp(12), ui.dp(3)); LinearLayout l = ui.row(); l.setBackground(Ui.round(Look.alpha(text, .08f), ui.dp(18))); l.setPadding(ui.dp(12), ui.dp(11), ui.dp(12), ui.dp(11)); l.setMinimumHeight(ui.dp(minDp));
-        into.addView(l, new LinearLayout.LayoutParams(-1, -2)); return l;
+        into.setPadding(ui.dp(12), ui.dp(3), ui.dp(12), ui.dp(3)); FrameLayout f = new FrameLayout(c); Plate plate = new Plate(c, look, dark).round(ui.dp(18)); f.addView(plate, new FrameLayout.LayoutParams(-1, -1)); // the material of the theme, as under the sliders
+        LinearLayout l = ui.row(); l.setPadding(ui.dp(12), ui.dp(11), ui.dp(12), ui.dp(11)); l.setMinimumHeight(ui.dp(minDp)); f.addView(l, new FrameLayout.LayoutParams(-1, -1));
+        into.addView(f, new LinearLayout.LayoutParams(-1, -2)); if (into.isAttachedToWindow()) plate.material(); // a card made after the panel got its glass
+        return l;
     }
     /** A column of the list; columns stand 24dp apart. */
     private LinearLayout column(LinearLayout card) {
-        LinearLayout l = ui.column(); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1); if (card.getChildCount() > 0) p.setMarginStart(ui.dp(24)); card.addView(l, p); return l;
+        LinearLayout l = ui.column(); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1); p.gravity = Gravity.TOP; if (card.getChildCount() > 0) p.setMarginStart(ui.dp(24)); card.addView(l, p); return l; // lines of the two columns stand on the same rows, also when one column is shorter
     }
     /** One line of the list; returns the number, its name is the first child of the line. One text size in the whole panel: names plain, numbers bold. */
     private TextView line(LinearLayout into, String name) {

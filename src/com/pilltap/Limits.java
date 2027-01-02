@@ -52,5 +52,6 @@ final class Limits {
             default: return "—";
         }
     }
-    static String clock(long ms) { long s = (ms + 999) / 1000; return s >= 3600 ? String.format(java.util.Locale.ROOT, "%d:%02d:%02d", s / 3600, s % 3600 / 60, s % 60) : String.format(java.util.Locale.ROOT, "%02d:%02d", s / 60, s % 60); }
+    /** Whole seconds, the rest dropped: the same as Tempus shows in its own notification, so the two never differ by a second. */
+    static String clock(long ms) { long s = ms / 1000; return s >= 3600 ? String.format(java.util.Locale.ROOT, "%d:%02d:%02d", s / 3600, s % 3600 / 60, s % 60) : String.format(java.util.Locale.ROOT, "%02d:%02d", s / 60, s % 60); }
 }

@@ -777,7 +777,8 @@ public class PillTapTest {
     }
     @Test public void wideTileIsACardWithItsStateAndTakesTwoColumns() {
         Actions.prefs(app).edit().putString("sizes", "rotate=2;camera=4").commit(); MenuActivity m = openMenu("rotate,silent,camera");
-        View wide = grid(m).getChildAt(0), plain = grid(m).getChildAt(1), large = grid(m).getChildAt(2);
+        assertTrue("a card lies on a plate of the material of the theme", ((ViewGroup) grid(m).getChildAt(0)).getChildAt(0) instanceof Plate);
+        View wide = ((ViewGroup) grid(m).getChildAt(0)).getChildAt(1), plain = grid(m).getChildAt(1), large = ((ViewGroup) grid(m).getChildAt(2)).getChildAt(1); assertNull("no grey of its own under the card", wide.getBackground());
         assertTrue(((ViewGroup) wide).getChildAt(1) instanceof ViewGroup); assertTrue(((ViewGroup) plain).getChildAt(1) instanceof TextView);
         assertTrue("the card says whether the switch is on", texts(wide).contains("Включено") || texts(wide).contains("Выключено"));
         float d = app.getResources().getDisplayMetrics().density; assertTrue(wide.getMinimumHeight() >= 48 * d); assertTrue(large.getMinimumHeight() > 2 * wide.getMinimumHeight());
@@ -825,7 +826,7 @@ public class PillTapTest {
                 new Object[]{"g4", "News", "day_done", 0L, 300000L, 0L, 900000L, now + 7200000, 0, now}, new Object[]{"g5", "Old", "off", 300000L, 300000L, null, null, null, 0, now}));
         assertEquals(5, g.size()); assertEquals("six seconds have passed since the answer", "04:10", Limits.text(ui, g.get(0), now)); assertEquals("the day limit ends before the session", "02:00", Limits.text(ui, g.get(1), now));
         assertTrue(Limits.text(ui, g.get(2), now).startsWith("до ")); assertEquals("до завтра", Limits.text(ui, g.get(3), now)); assertEquals("выкл.", Limits.text(ui, g.get(4), now));
-        assertEquals("1:00:01", Limits.clock(3600001)); assertEquals("00:00", Limits.clock(0));
+        assertEquals("1:00:00", Limits.clock(3600001)); assertEquals("00:00", Limits.clock(0)); assertEquals("as Tempus itself: the rest of a second is dropped", "04:26", Limits.clock(266903));
         android.database.MatrixCursor idle = tempus(); android.os.Bundle x = new android.os.Bundle(); x.putBoolean("working", false); idle.setExtras(x); assertNull("Tempus says it is not working", Limits.rows(idle));
         assertNull("a format this version does not know", Limits.rows(new android.database.MatrixCursor(new String[]{"id"})));
     }
