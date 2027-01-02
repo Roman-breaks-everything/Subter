@@ -8,6 +8,11 @@ import android.widget.*;
 public class ChangesActivity extends Activity {
     /** Version, date, then pairs of lines: Russian, English. Order inside a version: what to do, what is gone or moved, what is new, what no longer breaks. */
     static final String[][] NOTES = {
+        {"3.14", "02.01.2027",
+            "Скругление углов панели теперь действует и внутри: карточки, широкие плитки и дорожки ползунков становятся острее вместе с панелью.",
+            "The corner radius of the panel now works inside too: cards, wide tiles and slider tracks get sharper together with the panel.",
+            "Круглые кнопки по-прежнему слушают «Форму плиток».",
+            "Round buttons still follow “Tile shape”."},
         {"3.13", "02.01.2027",
             "Карточки монитора и Tempus, широкие и большие плитки сделаны из материала темы, как дорожки ползунков. Серой заливки больше нет.",
             "Monitor and Tempus cards, wide and large tiles now use the material of the theme, like slider tracks. No more grey fill.",

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The package name and VoiceService class name are the ones the HyperOS launcher calls. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.miui.voiceassist" android:versionCode="700000018" android:versionName="3.13-subter">
+    package="com.miui.voiceassist" android:versionCode="700000019" android:versionName="3.14-subter">
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
